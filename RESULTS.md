@@ -113,8 +113,9 @@ Audited on **2026-12-03** via `scripts/pull_datasets.py` (`TACTICAL_DATA_DIR=D:/
 
 | Benchmark | Hardware Profile | Runtime Format | Batch / Load | p50 Latency | p95 Latency | Target | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| ST-GNN Single Counterfactual | GPU Desktop (`CUDA`) | `.pt` (`state_dict`) | 1 query | — | — | `<= 200 ms` | Pending |
-| ST-GNN Single Counterfactual | GPU Desktop (`CUDA`) | TorchScript | 1 query | — | — | `<= 200 ms` | Pending |
-| ST-GNN Single Counterfactual | CPU Laptop (`i5/i7`) | TorchScript | 1 query | — | — | `<= 200 ms` | Pending |
+| ST-GNN Single Counterfactual | Colab/Kaggle CUDA | `.pt` (`state_dict`) | 1 query | — | — | `<= 200 ms` | Pending |
+| ST-GNN Single Counterfactual | Desktop CPU (`i7-10700K`) | `torch.export` (`.pt2`) / ONNX | 1 query | — | — | `<= 200 ms` | Pending |
+| ST-GNN Single Counterfactual | Laptop CPU | `torch.export` (`.pt2`) / ONNX | 1 query | — | — | `<= 200 ms` | Pending |
+| ST-GNN Single Counterfactual | AMD DirectML *(experimental)* | `.pt` (`state_dict`) | 1 query | — | — | `<= 200 ms` | Pending |
 | FastAPI `/counterfactual/simulate` | Local Uvicorn | End-to-End HTTP | Concurrent load | — | — | `<= 200 ms` | Pending |
 | React-Konva 2D Pitch Canvas | Desktop Browser | HTML5 Canvas | 22 players + Voronoi | — | — | `>= 60 FPS` | Pending |

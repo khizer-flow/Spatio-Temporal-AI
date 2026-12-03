@@ -33,6 +33,16 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.pytest.ini_options]
-testpaths = ["ml", "backend/tests"]
+testpaths = ["tests", "backend/tests"]
+pythonpath = ["."]
 python_files = ["test_*.py"]
 addopts = "-q --tb=short"
+markers = [
+  "data: requires raw datasets in TACTICAL_DATA_DIR",
+]
+
+[tool.coverage.run]
+source = ["ml"]
+
+[tool.coverage.report]
+show_missing = true

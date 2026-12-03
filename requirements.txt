@@ -2,13 +2,17 @@
 # ---------------------------------------------------------------------------
 # IMPORTANT — Cross-Machine PyTorch Installation (DO NOT add `+cpu` here!):
 #
-#   1) NVIDIA GPU Desktop (CUDA 12.x):
+#   1) Local Dev / Windows Desktop (AMD RX 580 / RX 6600 XT or CPU Laptop):
+#        pip install torch --index-url https://download.pytorch.org/whl/cpu
+#        pip install -r requirements.txt
+#
+#   2) Cloud Training (Google Colab / Kaggle NVIDIA CUDA GPU):
 #        pip install torch --index-url https://download.pytorch.org/whl/cu124
 #        pip install -r requirements.txt
 #
-#   2) CPU-Only Laptop / CI:
-#        pip install torch --index-url https://download.pytorch.org/whl/cpu
-#        pip install -r requirements.txt
+#   3) Optional Experimental AMD DirectML (Windows RX 6600 XT) or Linux ROCm:
+#        See README.md & DOCUMENTATION.md §6 before installing torch-directml
+#        or ROCm PyTorch wheels.
 # ---------------------------------------------------------------------------
 
 # Deep Learning & Graph Neural Networks
@@ -34,4 +38,5 @@ python-dotenv>=1.0.1
 httpx>=0.27.0
 tqdm>=4.66.0
 pytest>=8.3.0
+pytest-cov>=5.0.0
 ruff>=0.8.0

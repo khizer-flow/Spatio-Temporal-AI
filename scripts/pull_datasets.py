@@ -144,8 +144,8 @@ def pull_skillcorner(
     client: httpx.Client,
     skillcorner_dir: Path,
     force: bool = False,
-    limit: int | None = 11,
-) -> list[dict[str, Any]]:
+    limit: int | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
     """Download SkillCorner Open Data matches.json, aggregates, and matches (10 Hz)."""
     print("\n[2/3] Pulling SkillCorner Open Data (10 Hz broadcast tracking)...", flush=True)
     owner, repo, branch = SKILLCORNER_OWNER_REPO
@@ -173,11 +173,12 @@ def pull_skillcorner(
     target_matches = matches if limit is None else matches[:limit]
     print(
         f"  Found {len(matches)} matches in SkillCorner matches.json "
-        f"(selecting {len(target_matches)}; use --skillcorner-all for all {len(matches)})",
+        f"(selecting {len(target_matches)})",
         flush=True,
     )
 
     downloaded: list[dict[str, Any]] = []
+    failed_ids: list[str] = []
     for idx, entry in enumerate(target_matches, start=1):
         match_id = str(entry["id"])
         match_dir = skillcorner_dir / "matches" / match_id
@@ -187,9 +188,17 @@ def pull_skillcorner(
             f"{match_id}_dynamic_events.csv",
             f"{match_id}_phases_of_play.csv",
         ]
-        for fname in files:
-            rel_path = f"data/matches/{match_id}/{fname}"
-            download_file(client, owner, repo, branch, rel_path, match_dir / fname, force=force)
+        try:
+            for fname in files:
+                rel_path = f"data/matches/{match_id}/{fname}"
+                download_file(client, owner, repo, branch, rel_path, match_dir / fname, force=force)
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"  [WARN] [{idx:2d}/{len(target_matches)}] match_id={match_id} failed: {exc}",
+                flush=True,
+            )
+            failed_ids.append(match_id)
+            continue
 
         trk_mb = (match_dir / f"{match_id}_tracking_extrapolated.jsonl").stat().st_size / (1024**2)
         print(
@@ -200,7 +209,9 @@ def pull_skillcorner(
             flush=True,
         )
         downloaded.append({"match_id": match_id, "meta": entry, "dir": match_dir})
-    return downloaded
+    if failed_ids:
+        print(f"  [WARN] Failed SkillCorner match IDs: {failed_ids}", flush=True)
+    return downloaded, failed_ids
 
 
 def pull_statsbomb(
@@ -395,11 +406,19 @@ def _audit_statsbomb_match(
     }
 
 
+def _coord_sys_label(coord_sys: Any) -> str:
+    """Return a clean provider/class label for a kloppy coordinate system."""
+    provider = getattr(coord_sys, "provider", None)
+    if provider is not None:
+        return str(getattr(provider, "name", provider))
+    return type(coord_sys).__name__
+
+
 def run_kloppy_smoke_tests(raw_dir: Path, sc_match_id: str, sb_match_id: str) -> dict[str, Any]:
     """Run read-only kloppy ingestion smoke tests across Metrica, SkillCorner, and StatsBomb."""
     from kloppy import metrica, skillcorner, statsbomb
 
-    print("\n[Verify] Running kloppy ingestion smoke tests...")
+    print("\n[Verify] Running kloppy ingestion smoke tests...", flush=True)
     results: dict[str, Any] = {}
 
     # 1. Metrica Sample_Game_1 (CSV)
@@ -414,7 +433,7 @@ def run_kloppy_smoke_tests(raw_dir: Path, sc_match_id: str, sb_match_id: str) ->
         "status": "PASS",
         "frame_rate": m1_ds.metadata.frame_rate,
         "pitch_dims": f"{m1_ds.metadata.pitch_dimensions.pitch_length}x{m1_ds.metadata.pitch_dimensions.pitch_width}",
-        "coordinate_system": str(m1_ds.metadata.coordinate_system),
+        "coordinate_system": _coord_sys_label(m1_ds.metadata.coordinate_system),
         "sampled_frames": len(m1_ds.records),
         "df_shape": list(m1_df.shape),
     }
@@ -453,7 +472,7 @@ def run_kloppy_smoke_tests(raw_dir: Path, sc_match_id: str, sb_match_id: str) ->
         "status": "PASS",
         "frame_rate": sc_ds.metadata.frame_rate,
         "pitch_dims": f"{sc_ds.metadata.pitch_dimensions.pitch_length}x{sc_ds.metadata.pitch_dimensions.pitch_width}",
-        "coordinate_system": str(sc_ds.metadata.coordinate_system),
+        "coordinate_system": _coord_sys_label(sc_ds.metadata.coordinate_system),
         "sampled_frames": len(sc_ds.records),
         "df_shape": list(sc_df.shape),
     }
@@ -500,13 +519,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--skillcorner-limit",
         type=int,
-        default=11,
-        help="Number of SkillCorner matches to pull (default: 11).",
+        default=None,
+        help="Optional cap on SkillCorner matches to pull (default: None = all matches).",
     )
     parser.add_argument(
         "--skillcorner-all",
         action="store_true",
-        help="Pull all SkillCorner matches listed in matches.json (overrides --skillcorner-limit).",
+        help="Alias to pull all SkillCorner matches listed in matches.json (already the default).",
     )
     return parser.parse_args()
 

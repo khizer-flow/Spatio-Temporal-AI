@@ -11,8 +11,9 @@
 * **Current Phase:** Phase 0 Complete — Ready for Phase 1 (`30% First Iteration` Sprint Kickoff)
 * **Immediate Evaluation Target:** **30% FYP Defense** (Kloppy DataOps ETL + Coordinate Validation across `>750,000` frames + Baseline/ST-GNN PyG training scripts with initial loss curves + Preliminary FastAPI setup)
 * **Hardware / Storage Note:**
-  * Primary ST-GNN model training will execute on Khizer's **NVIDIA GPU Desktop PC** (`CUDA 12.x`).
-  * Laptop workspace shifted to **`D:\Spatio-Temporal-AI`** (`490+ GB` free on `D:\`) to preserve constrained `C:\` SSD space (`~1.5 GB` free).
+  * Local development runs on CPU (Intel 11th-gen laptop ~16 GB RAM; Desktop i7-10700K / 32 GB RAM with AMD RX 580 upgrading to RX 6600 XT — no local NVIDIA CUDA).
+  * Heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs** (optional RX 6600 XT experimental DirectML or bare-metal Linux ROCm).
+  * Canonical local working copy is **`D:\Spatio-Temporal-AI`** (`450+ GB` free on `D:\`) to protect constrained `C:\` SSD space.
 * **Open Blockers:** None (all 3 open-source datasets downloaded and verified with `kloppy`).
 
 ### Changelog
@@ -75,7 +76,7 @@
 
 * [ ] Implement `ml/models/stgnn.py`: device-agnostic PyTorch Geometric Spatio-Temporal GNN (Graph Attention / EdgeConv + Temporal GRU/TCN head) predicting continuous `xT` (`Khizer`)
 * [ ] Implement `ml/models/train.py` & `ml/evaluation/metrics.py`: mixed-precision CUDA training loop with PyG window batching (`T=20..50`), deterministic seeding, checkpoint saving (`.pt` + TorchScript), and loss curve logging (`Khizer`)
-* [ ] Run initial training smoke run for **30% Defense** loss curves; run full hyperparameter sweep on **NVIDIA GPU Desktop** (`Khizer`)
+* [ ] Run initial training smoke run for **30% Defense** loss curves; run full hyperparameter sweep on **Colab / Kaggle CUDA GPU** (`Khizer`)
 * [ ] Benchmark ST-GNN vs. Baseline xT on strictly held-out test matches and log in `RESULTS.md` (`Khizer`)
 
 ---

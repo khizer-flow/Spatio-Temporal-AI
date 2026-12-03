@@ -78,13 +78,27 @@ def _check_nvidia_smi() -> str | None:
     return None
 
 
-def _run_pyg_smoke_test() -> tuple[bool, str]:
+def _check_directml() -> str:
+    """Probe optional torch_directml availability."""
+    try:
+        dml = importlib.import_module("torch_directml")
+        return f"available ({dml.device()})"
+    except ImportError:
+        return "not installed (optional)"
+
+
+def _run_pyg_smoke_test(repo_root: Path) -> tuple[bool, str]:
     """Run a device-agnostic 23-node PyTorch Geometric pitch graph smoke test."""
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+
     import torch
     from torch_geometric.data import Data
     from torch_geometric.nn import SAGEConv
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    from ml.common.device import resolve_device
+
+    device = resolve_device()
     num_nodes = 23  # 22 players + 1 ball
     x = torch.randn((num_nodes, 8), dtype=torch.float32, device=device)
 
@@ -155,13 +169,17 @@ def main() -> int:
     print("\n--- Hardware & Accelerator Status ---")
     nvidia_info = _check_nvidia_smi()
     cuda_available = torch.cuda.is_available()
-    print(f"  nvidia-smi GPU : {nvidia_info or 'Not detected (CPU-only machine)'}")
+    dml_status = _check_directml()
+    print(f"  nvidia-smi GPU : {nvidia_info or 'Not detected'}")
     print(f"  torch.cuda     : {cuda_available} (torch={torch.__version__})")
+    print(f"  torch_directml : {dml_status}")
 
     if cuda_available:
         gpu_name = torch.cuda.get_device_name(0)
         vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-        print(f"  Active CUDA GPU: {gpu_name} ({vram_gb:.2f} GB VRAM, CUDA {torch.version.cuda})")
+        print(
+            f"  Active GPU     : {gpu_name} ({vram_gb:.2f} GB VRAM, CUDA/ROCm {torch.version.cuda})"
+        )
         print("  Compute Profile: GPU-Training Ready (AMP enabled)")
     elif nvidia_info:
         print(
@@ -173,7 +191,14 @@ def main() -> int:
     else:
         print("  Compute Profile: CPU-Dev Mode (device=cpu; code stays CUDA-portable)")
 
-    ok_pyg, pyg_detail = _run_pyg_smoke_test()
+    print(
+        "  AMD GPU Guide  : Use CPU locally (Phase 1-2 & baselines) and Colab/Kaggle CUDA for\n"
+        "                   Phase 3 ST-GNN training; DirectML (Windows, experimental) or bare-metal\n"
+        "                   Linux ROCm (HSA_OVERRIDE_GFX_VERSION=10.3.0) are optional for RX 6600 XT\n"
+        "                   (RX 580 gfx803 is unsupported by current ROCm)."
+    )
+
+    ok_pyg, pyg_detail = _run_pyg_smoke_test(repo_root)
     print(f"  PyG Smoke Test : {'PASS' if ok_pyg else 'FAIL'} ({pyg_detail})")
     if not ok_pyg:
         return 1

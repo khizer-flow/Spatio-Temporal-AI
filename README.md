@@ -40,11 +40,11 @@ Spatio-Temporal-AI/
 
 ---
 
-## Quickstart & Switching to Your GPU Desktop (5-Minute Setup)
+## Quickstart & Cross-Machine Setup (Local CPU / AMD Desktop $\leftrightarrow$ Cloud CUDA)
 
-All ML code is strictly device-agnostic (`cuda` on GPU desktops, `cpu` on laptops).
+All ML code is strictly device-agnostic via `ml.common.device.resolve_device()`. Local machines (Intel CPU laptop and Windows Desktop with i7-10700K / 32 GB RAM / AMD RX 580 or RX 6600 XT) run Phase 1–2 DataOps, baselines, and FastAPI on **CPU**; heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs**.
 
-### Option A: Primary NVIDIA GPU Desktop (CUDA 12.x Training)
+### Option A: Local Windows Desktop / Laptop (CPU-Dev Mode)
 
 ```bash
 git clone https://github.com/khizer-flow/Spatio-Temporal-AI.git
@@ -52,31 +52,26 @@ cd Spatio-Temporal-AI
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 1. Install CUDA-enabled PyTorch FIRST (match your CUDA driver, e.g., cu124)
-pip install torch --index-url https://download.pytorch.org/whl/cu124
-
-# 2. Install remaining accelerator-neutral dependencies
-pip install -r requirements.txt
-
-# 3. Configure environment & verify GPU + PyG + kloppy
-copy .env.example .env
-python scripts/verify_env.py
-
-# 4. Pull open datasets into TACTICAL_DATA_DIR/raw/
-python scripts/pull_datasets.py
-```
-
-### Option B: CPU-Only Laptop / Secondary Drive (`D:\Spatio-Temporal-AI`)
-
-```bash
-# Install CPU PyTorch first so C:\ space and laptop development stay lightweight
+# 1. Install CPU PyTorch FIRST, then accelerator-neutral dependencies
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 
-# Point TACTICAL_DATA_DIR in .env to a secondary drive if needed:
-# TACTICAL_DATA_DIR=D:/Spatio-Temporal-AI/data
+# 2. Configure environment & verify Python, PyG, kloppy, and Node
+copy .env.example .env
 python scripts/verify_env.py
+
+# 3. Pull all open datasets (Metrica + all 20 SkillCorner + StatsBomb 360)
 python scripts/pull_datasets.py
+```
+
+> **AMD GPU Notes:** RX 580 (`gfx803`) has no current ROCm support. On an RX 6600 XT (`gfx1032`), `torch-directml` on Windows (experimental; PyG scatter ops may fall back to CPU) or native ROCm on bare-metal Linux (`HSA_OVERRIDE_GFX_VERSION=10.3.0`) are optional, while Colab/Kaggle CUDA remains the primary path for ST-GNN training.
+
+### Option B: Cloud CUDA Training (Google Colab / Kaggle)
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu124
+pip install -r requirements.txt
+python scripts/verify_env.py
 ```
 
 ---

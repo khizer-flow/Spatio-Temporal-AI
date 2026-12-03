@@ -80,8 +80,9 @@ Spatio-Temporal-AI/
 2. **Canonical Coordinate & Temporal Invariant:**
    * **Pitch Dimensions:** $105.0\text{ m} \times 68.0\text{ m}$.
    * **Origin:** `(0.0, 0.0)` at the **exact center spot** ($x \in [-52.5, +52.5]$, $y \in [-34.0, +34.0]$).
-   * **Attacking Direction:** Team in possession normalized to attack toward **$+x$** (right goal at $x = +52.5$) or explicitly encoded via direction-invariant relative features—document whichever convention each tensor uses and verify zero coordinate inversion errors across all $>750,000$ frames (`OBJ-01`).
-   * **Sampling Rate:** Standardized **10 Hz** ($\Delta t = 0.1\text{ s}$). Metrica 25 Hz feeds must be cleanly resampled/anti-aliased to 10 Hz without introducing NaN velocity spikes.
+   * **Storage Orientation (`STATIC_HOME_AWAY`):** Stored Parquet tables always orient the **home team attacking toward $+x$** in every period (period 2 / inverted halves are transformed via a **180° rotation** $(x, y) \mapsto (-x, -y)$, never an $x$-only mirror).
+   * **Possession-Relative View (Graph-Time):** When building possession-relative features for ML models, apply a **180° rotation** $(x, y) \mapsto (-x, -y)$ (and identically to velocities/accelerations) whenever the away team is in possession — never an $x$-only mirror.
+   * **Sampling Rate:** Standardized **10 Hz** ($\Delta t = 0.1\text{ s}$). Metrica 25 Hz feeds must be interpolated strictly onto an exact `100 ms` timestamp grid (never integer frame-stepping) after computing kinematics on the native 25 Hz grid.
 3. **Deterministic Reproducibility:**
    * Seed Python `random`, `numpy`, and `torch` (CPU + CUDA) with `RANDOM_SEED` (`42` by default) in every training and evaluation script.
 4. **Baseline-First Discipline:**
@@ -98,31 +99,26 @@ Spatio-Temporal-AI/
 3. **Git Hygiene:**
    * NEVER commit `data/raw/`, `data/processed/`, `.pt`, `.pth`, `.onnx`, `.parquet`, `.npz`, `.mp4`, or `.env`.
    * Before every commit, run `git status` and confirm no data or weight files appear in staged/untracked lists.
-4. **Academic Licensing:** Use only officially released open-source repositories (Metrica Sports Sample Data, SkillCorner Open Data, StatsBomb Open Data). Do not scrape commercial feeds or commit proprietary club data.
+4. **Academic Licensing (Strict Allowlist):** Use **only** officially released open-source repositories: **Metrica Sports Sample Data**, **SkillCorner Open Data**, and **StatsBomb Open Data**. NEVER import, copy, or commit competition-restricted or proprietary datasets (including FC Barcelona `more-than-a-hack-2027` assets such as `BAR-ATH_*`, Smart Tagging, homography files, or `.mp4` broadcast clips).
 
 ---
 
-## 6. Cross-Machine Hardware Guardrails (CPU Laptop $\leftrightarrow$ NVIDIA GPU Desktop)
+## 6. Cross-Machine Hardware Guardrails (Local CPU / AMD Desktop $\leftrightarrow$ Cloud CUDA)
 
-This repository is developed across **CPU-only laptops** (for coding, DataOps, FastAPI, Next.js, and unit tests) and a **CUDA-enabled NVIDIA GPU Desktop PC** (for ST-GNN training and latency benchmarking). Every contributor and agent **must** obey:
+This repository is developed across a **CPU-only laptop** (Intel 11th-gen, ~16 GB RAM), a **Windows Desktop PC** (Intel i7-10700K, 32 GB RAM, AMD Radeon RX 580 upgrading to RX 6600 XT — **no local NVIDIA CUDA GPU**), and **Google Colab / Kaggle CUDA GPUs** for heavy Phase 3 ST-GNN training. Every contributor and agent **must** obey:
 
-1. **Accelerator-Neutral `requirements.txt`:** Never write `+cpu` local version tags or `--index-url https://download.pytorch.org/whl/cpu` into `requirements.txt`, so GPU Desktop installs never accidentally overwrite CUDA PyTorch.
-2. **Device-Agnostic PyTorch Code:**
-   * Always resolve device dynamically:
-     ```python
-     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-     ```
+1. **Accelerator-Neutral `requirements.txt`:** Never write `+cpu` local version tags or `--index-url https://download.pytorch.org/whl/cpu` into `requirements.txt`.
+2. **Centralized Device Resolution (`ml/common/device.py`):**
+   * Always resolve device via `from ml.common.device import resolve_device` (reads `TACTICAL_DEVICE`: `auto | cpu | cuda | directml`).
+   * Local runs (Phase 1–2 DataOps, Parquet export, baselines, FastAPI, tests) run on **CPU**. Heavy Phase 3 ST-GNN training runs on **Colab/Kaggle CUDA**.
+   * Optional AMD RX 6600 XT paths: experimental `torch-directml` on Windows (PyG scatter ops may fail or fall back to CPU) or native ROCm on bare-metal Linux (`HSA_OVERRIDE_GFX_VERSION=10.3.0`). RX 580 (`gfx803`) has no current ROCm support.
    * Never call `.cuda()` directly; always use `.to(device)`.
 3. **Portable Checkpoint Serialization & Loading:**
-   * Always load checkpoints with:
-     ```python
-     state = torch.load(ckpt_path, map_location=device, weights_only=True)
-     ```
-     so weights trained on the GPU Desktop load seamlessly on CPU laptops for FastAPI inference and evaluation.
-   * Export production inference weights as both `.pt` (`state_dict`) and TorchScript (`torch.jit.script` / `trace`) for sub-200 ms CPU/GPU serving.
+   * Always load checkpoints via `torch.load(ckpt_path, map_location="cpu", weights_only=True)` first and then `.to(device)` (required for DirectML compatibility as well as CUDA$\rightarrow$CPU portability).
+   * Because PyTorch 2.15+ deprecates `torch.jit.script`, production inference artifacts are **`state_dict` `.pt`** plus **`torch.export` (`.pt2`)** or **ONNX** (`.onnx`), with TorchScript only as a fallback.
 4. **Memory & VRAM Efficiency:**
-   * Never load all 13+ full-match tracking feeds into RAM simultaneously. Stream match-by-match and store compact `.parquet` / `.npz` shards.
-   * When training ST-GNNs on GPU, parameterize `batch_size` and temporal window length ($20\text{–}50$ frames, per FYP Risk Mitigation table), enable `pin_memory=torch.cuda.is_available()`, and guard AMP via `torch.amp.autocast(device_type=device.type, enabled=(device.type == "cuda"))`.
+   * Never load all 20+ full-match tracking feeds into RAM simultaneously. Stream match-by-match and store compact `.parquet` shards.
+   * When training ST-GNNs on CUDA, parameterize `batch_size` and temporal window length ($20\text{–}50$ frames, per FYP Risk Mitigation table), enable `pin_memory=(device.type == "cuda")`, and guard AMP via `torch.amp.autocast(device_type="cuda", enabled=(device.type == "cuda"))`.
 
 ---
 

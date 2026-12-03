@@ -147,39 +147,27 @@ All endpoints validate payloads using **Pydantic v2** and enforce **JWT role-bas
 
 ---
 
-## 6. Local Setup & Cross-Machine Workflow (Laptop $\leftrightarrow$ Primary NVIDIA GPU Desktop)
+## 6. Local Setup & Cross-Machine Workflow (Local CPU / AMD Desktop $\leftrightarrow$ Cloud CUDA)
 
-Because primary ST-GNN training runs on an **NVIDIA GPU Desktop PC** while lightweight development/review also runs on laptops (e.g., `D:\Spatio-Temporal-AI` on Windows with limited `C:\` space):
+Local development runs on a CPU laptop (Intel 11th-gen, ~16 GB RAM, repo at `D:\Spatio-Temporal-AI`) and a Windows Desktop PC (Intel i7-10700K, 32 GB RAM, AMD Radeon RX 580 upgrading to RX 6600 XT — no local NVIDIA CUDA). Heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs**.
 
-### 6.1 Switching to Your GPU Desktop (5-Minute Setup)
+### 6.1 Local Desktop / Laptop Setup
 
-1. **On this Laptop (once ready to push):**
-   ```bash
-   cd D:\Spatio-Temporal-AI
-   git push -u origin main
-   ```
-2. **On Your GPU Desktop PC:**
+1. Clone the repository (keep on `D:\Spatio-Temporal-AI` if `C:\` space is tight):
    ```bash
    git clone https://github.com/khizer-flow/Spatio-Temporal-AI.git
    cd Spatio-Temporal-AI
    py -3.11 -m venv .venv
    .\.venv\Scripts\Activate.ps1
-
-   # Install CUDA-enabled PyTorch FIRST (example for CUDA 12.4; match your driver)
-   pip install torch --index-url https://download.pytorch.org/whl/cu124
-   # Install all accelerator-neutral Tactical-AI dependencies
+   pip install torch --index-url https://download.pytorch.org/whl/cpu
    pip install -r requirements.txt
-
-   # Configure .env and verify GPU + PyG + kloppy + Node
    copy .env.example .env
    python scripts/verify_env.py
-
-   # Pull raw open datasets (or copy D:\Spatio-Temporal-AI\data\raw via USB/LAN)
    python scripts/pull_datasets.py
    ```
-3. **Verify GPU Readiness:** `scripts/verify_env.py` confirms `torch.cuda.is_available() == True`, prints your GPU VRAM, and flags an explicit warning if CPU-only PyTorch was accidentally installed on a machine with `nvidia-smi`.
+2. **AMD GPU Guidance:** RX 580 (`gfx803`) is unsupported by current ROCm. For RX 6600 XT (`gfx1032`), `torch-directml` on Windows (experimental; PyG scatter ops may fail or fall back to CPU; set `TACTICAL_DEVICE=directml`) or bare-metal Linux ROCm (`HSA_OVERRIDE_GFX_VERSION=10.3.0`) are optional.
 
-### 6.2 Laptop Secondary-Drive Setup (`D:\Spatio-Temporal-AI`)
+### 6.2 Cloud CUDA Training & Artifact Serialization
 
-* On machines with small `C:\` drives, keep the entire repository, `.venv`, and `data/` on `D:\Spatio-Temporal-AI` with `.env` setting `TACTICAL_DATA_DIR=./data` (or pointing an absolute `TACTICAL_DATA_DIR=D:/Spatio-Temporal-AI/data` from another working folder).
-* Sync code changes via Git (`main` / feature branches); **never** push raw data or `.pt` weights via Git (share trained `.pt` checkpoints via Google Drive / HuggingFace Hub / LAN when needed).
+* On Google Colab / Kaggle CUDA, install CUDA PyTorch (`--index-url https://download.pytorch.org/whl/cu124`) + `pip install -r requirements.txt`.
+* **Production Serialization:** Because PyTorch 2.15+ deprecates `torch.jit.script`, persist trained weights as `state_dict` `.pt` plus `torch.export` (`.pt2`) or ONNX (`.onnx`), using TorchScript only as a fallback. Always load checkpoints with `map_location="cpu"` first, then `.to(device)`.
