@@ -1,0 +1,68 @@
+# Tactical-AI — Git Ignore Policy
+# Strictly blocks raw/processed datasets, model weights, broadcast videos, virtualenvs, and local secrets.
+
+# --- Data & Telemetry (NEVER commit raw or processed match data) ---
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/**/*.csv
+data/**/*.json
+data/**/*.jsonl
+data/**/*.xml
+data/**/*.txt
+data/**/*.zip
+data/**/*.gz
+
+# --- Binary Artifacts, Videos & Model Checkpoints ---
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.parquet
+*.npz
+*.npy
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.h5
+
+# --- Python Environments & Caches ---
+.venv/
+venv/
+env/
+.cache/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node.js / Next.js Frontend ---
+node_modules/
+.next/
+out/
+frontend/dist/
+frontend/build/
+npm-debug.log*
+
+# --- Environment Variables & Secrets ---
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# --- OS & IDE Noise ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tactical-ai"
+version = "0.1.0"
+description = "Tactical-AI: A Continuous Spatio-Temporal Graph Neural Framework for Counterfactual Match Simulation, Broadcast Synchronization, and Objective Tactical Auditing."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+authors = [
+  { name = "Khizer Jahangir Khan" },
+  { name = "Danial Talat" },
+  { name = "Taha Amir Hashmi" },
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = [
+  ".venv",
+  ".git",
+  "data",
+  "frontend",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["ml", "backend/tests"]
+python_files = ["test_*.py"]
+addopts = "-q --tb=short"

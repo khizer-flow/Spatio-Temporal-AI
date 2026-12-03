@@ -1,0 +1,37 @@
+# Tactical-AI Core Python Dependencies (Accelerator-Neutral)
+# ---------------------------------------------------------------------------
+# IMPORTANT — Cross-Machine PyTorch Installation (DO NOT add `+cpu` here!):
+#
+#   1) NVIDIA GPU Desktop (CUDA 12.x):
+#        pip install torch --index-url https://download.pytorch.org/whl/cu124
+#        pip install -r requirements.txt
+#
+#   2) CPU-Only Laptop / CI:
+#        pip install torch --index-url https://download.pytorch.org/whl/cpu
+#        pip install -r requirements.txt
+# ---------------------------------------------------------------------------
+
+# Deep Learning & Graph Neural Networks
+torch>=2.5.0
+torch-geometric>=2.6.0
+
+# Sports Tracking DataOps & Spatial Geometry
+kloppy>=3.18.0
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.14.0
+scikit-learn>=1.5.0
+pyarrow>=18.0.0
+
+# FastAPI Async Inference Server & Strict Validation
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pydantic-settings>=2.5.0
+
+# Configuration, Dataset Sync & Dev Tooling
+python-dotenv>=1.0.1
+httpx>=0.27.0
+tqdm>=4.66.0
+pytest>=8.3.0
+ruff>=0.8.0

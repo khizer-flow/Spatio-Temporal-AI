@@ -1,0 +1,185 @@
+# DOCUMENTATION.md — Tactical-AI Master Technical Specification
+
+> **Official Reference Alignment:** Grounded in COMSATS University Islamabad (Abbottabad Campus) Approved FYP Proposal `FYP-26F-0143` (`docs/FYP-26F-0143-Approved-Proposal.pdf`) and Formal Feasibility & Scope Document v2.0 (`docs/FA23-G082-Proposal-Defence-Scope-v2.0.pdf`), Group `FA23-G082`.
+
+---
+
+## 1. System Overview & End-to-End Architecture
+
+**Tactical-AI** is an end-to-end prescriptive football analytics platform that transitions match analysis from descriptive event logs to continuous spatial-physics simulation, counterfactual player ghosting, automated tactical optimization, and broadcast video synchronization.
+
+### Three-Tier + DataOps Pipeline
+
+```mermaid
+flowchart LR
+    subgraph Data["1. Data & Telemetry Tier (ml/data_ops/)"]
+        RAW["Raw Open Data\nMetrica (25 Hz) · SkillCorner (10 Hz)\nStatsBomb 360 Events"]
+        KLOPPY["Kloppy Standardization\n105m x 68m Center (0,0)\n10 Hz Unified Timeline"]
+        KIN["Kinematic & Geometry Engine\nVelocity · Acceleration\nSciPy Voronoi Tessellation"]
+        RAW --> KLOPPY --> KIN
+    end
+
+    subgraph DL["2. Deep Learning & Causal Tier (ml/graphs, models, counterfactual)"]
+        GRAPH["Dynamic Pitch Graph\nG_t = (V_t, E_t)\n22 Players + Ball"]
+        STGNN["PyTorch Geometric ST-GNN\nContinuous Expected Threat (xT)"]
+        CAUSAL["Causal Ghosting & MTV Engine\nΔxT · Voronoi Δm² · DoWhy/EconML\nPost-Match Error Audit"]
+        OPT["Heuristic Recommender\nBeam / State Search -> Top-3 Fixes"]
+        GRAPH --> STGNN --> CAUSAL
+        STGNN --> OPT
+    end
+
+    subgraph API["3. Async Backend Tier (backend/app/)"]
+        FASTAPI["FastAPI + Uvicorn\nJWT Auth · Pydantic v2\nRAM-Cached Frames & TorchScript"]
+        SYNC["OpenCV + Tesseract OCR\nBroadcast Clock Sync (±0.5s)"]
+    end
+
+    subgraph UI["4. Client Presentation Tier (frontend/)"]
+        NEXT["Next.js 14 + TailwindCSS\nReact-Konva 60 FPS 2D Pitch\nDrag-Drop Ghosting · Sync Video · HUD"]
+    end
+
+    KIN --> GRAPH
+    CAUSAL --> FASTAPI
+    OPT --> FASTAPI
+    SYNC --> FASTAPI
+    FASTAPI <-->|HTTPS / JSON| NEXT
+```
+
+---
+
+## 2. Official FYP Traceability Matrix (`OBJ-01`..`OBJ-06` & `FR-01`..`FR-06`)
+
+| Objective | Functional Req | Module / Tier | Verification & Acceptance Target |
+| :--- | :--- | :--- | :--- |
+| **OBJ-01** | **FR-01**: DataOps & Kinematic Feature Engineering | `ml/data_ops/` | 100% data alignment across `>750,000` spatial frames on unified `105m x 68m` center `(0,0)` grid; `0` coordinate inversion errors; `>=85%` unit test coverage on normalization transforms. |
+| **OBJ-02** | **FR-02**: Spatio-Temporal GNN Core | `ml/graphs/`, `ml/models/` | PyG ST-GNN predicting continuous `xT`; convergence verified via MSE / Cross-Entropy / Brier / AUC on strictly held-out match possession chains. |
+| **OBJ-03** | **FR-03**: Causal Intervention & Error Tracking | `ml/counterfactual/` | Interactive node perturbation `(x,y)` recomputing `ΔxT`, Voronoi `Δm²`, and confounder-adjusted **Marginal Tactical Value (MTV)** audit logs in `<= 200 ms`. |
+| **OBJ-04** | **FR-04**: Automated Tactical Recommender | `ml/counterfactual/` | Heuristic / beam search over formation shifts & bench substitutions returning **Top-3** ranked interventions with positive `ΔxT` gain. |
+| **OBJ-05** | **FR-05**: Broadcast-to-Tracking Sync Adapter | `ml/sync/` | OpenCV + Tesseract OCR scoreboard game-clock extraction with temporal smoothing & 30 FPS fallback achieving `±0.5 s` temporal accuracy. |
+| **OBJ-06** | **FR-06**: Full-Stack Interactive Web Dashboard | `backend/`, `frontend/` | Next.js 14 + **React-Konva** dual-pane synchronized video + 2D pitch at `>=60 FPS`, JWT-protected FastAPI endpoints, downloadable match audit reports. |
+
+### Non-Functional Requirements (NFRs)
+
+* **Performance:** `<= 200 ms` end-to-end API response for counterfactual simulation; `>= 60 FPS` 2D pitch rendering during playback/dragging.
+* **Security & Validation:** Role-based JWT authentication on API endpoints; strict Pydantic v2 schema validation on all inputs.
+* **Usability:** Zero-data-science-overhead drag-and-drop canvas with immediate visual `ΔxT`, Voronoi dominance, and plain-English Top-3 tactical recommendations.
+* **Reliability:** Modular three-tier decoupling; `>= 85%` unit test coverage on coordinate normalization transforms; CI verification via GitHub Actions.
+
+---
+
+## 3. DataOps & Coordinate Standardization Specification (`FR-01`)
+
+### 3.1 Heterogeneous Provider Normalization
+
+| Provider | Native Coordinate System | Native FPS | Canonical Mapping to `105m x 68m`, Center `(0,0)`, `10 Hz` |
+| :--- | :--- | :--- | :--- |
+| **Metrica Sports** (CSV & EPTS) | $x \in [0, 1], y \in [0, 1]$ (top-left origin, $y$ downward in CSV) | 25 Hz | Resample $25 \to 10\text{ Hz}$ ($\Delta t = 0.1\text{ s}$); map $x_m = (x - 0.5)\cdot 105.0$, $y_m = (0.5 - y)\cdot 68.0$ via `kloppy` coordinate transformer. |
+| **SkillCorner** (`opendata`) | Center origin in meters ($[-52.5, +52.5] \times [-34.0, +34.0]$) | 10 Hz | Verify pitch dimension metadata per match, standardize period attacking direction (`+x`), interpolate short occlusions linearly. |
+| **StatsBomb 360** (`open-data`) | $x \in [0, 120]\text{ yd}, y \in [0, 80]\text{ yd}$ (top-left origin) | Event freeze-frames | Scale $(x/120 - 0.5)\cdot 105.0$, $(0.5 - y/80)\cdot 68.0$ for freeze-frame baseline validation & historical player benchmarking. |
+
+**Canonical Pitch Domain Invariant:**
+$$\forall \text{ valid player/ball } i, t:\quad x_i(t) \in [-52.5,\, +52.5]\text{ m},\quad y_i(t) \in [-34.0,\, +34.0]\text{ m}$$
+*(Out-of-bounds ball/throw-in frames are flagged via `in_play` / `is_in_pitch` masks rather than silently clipped.)*
+
+### 3.2 Kinematic & Spatial Geometry Features
+
+* **Velocity & Acceleration:** Smoothed finite differences (Savitzky-Golay filter over 5–7 frames at 10 Hz, $\Delta t = 0.1\text{ s}$) with physical sanity clamping ($|\mathbf{v}| \le 12.0\text{ m/s}$, $|\mathbf{a}| \le 8.0\text{ m/s}^2$).
+* **Dynamic Voronoi Pitch Control:** Computed via `scipy.spatial.Voronoi` over the 22 active outfield/GK coordinates bounded/clipped to the $105\text{m} \times 68\text{m}$ pitch polygon, yielding per-player controlled area ($\text{m}^2$) and team attacking-third spatial dominance ratio.
+
+---
+
+## 4. Mathematical Specification: Pitch Graphs, ST-GNN, Counterfactuals & MTV (`FR-02`, `FR-03`, `FR-04`)
+
+### 4.1 Dynamic Pitch Graph $G_t = (V_t, E_t)$
+
+At each standardized 10 Hz timestamp $t$, the pitch state is represented as a heterogeneous/attributed graph $G_t = (V_t, E_t)$ with $|V_t| = 23$ nodes ($22$ active players $+ 1$ ball):
+
+* **Node Feature Vector $\mathbf{x}_i(t) \in \mathbb{R}^{d_v}$:**
+  1. Normalized coordinates $(x_i / 52.5,\; y_i / 34.0)$
+  2. Velocity vector $(v_{x,i},\; v_{y,i})$ and speed $\|\mathbf{v}_i\|_2$
+  3. Acceleration vector $(a_{x,i},\; a_{y,i})$
+  4. Entity flags: `is_ball`, `is_attacking_team`, `is_goalkeeper`, `has_possession`
+  5. Goal & ball geometry: distance/angle to opponent goal $(+52.5, 0)$ and distance/angle to ball $(x_b, y_b)$
+  6. Voronoi controlled area $A_i(t)$ (normalized by $7140\text{ m}^2$)
+
+* **Edge Construction $E_t$ & Edge Feature Vector $\mathbf{e}_{ij}(t) \in \mathbb{R}^{d_e}$:**
+  * Edges connect active players within spatial interaction radius $R$ (or complete 23-node directed graph for dense attention) plus explicit ball-to-player and passing-lane edges:
+    1. Euclidean distance $d_{ij} = \|\mathbf{p}_j - \mathbf{p}_i\|_2$ and unit direction $(\Delta x_{ij}/d_{ij},\; \Delta y_{ij}/d_{ij})$
+    2. Relative closing velocity $(\mathbf{v}_j - \mathbf{v}_i) \cdot \hat{\mathbf{u}}_{ij}$
+    3. Relationship type indicator: `same_team` (passing lane), `opponent` (defensive marking/pressing vector), `ball_link`
+    4. Defensive corridor pressure: perpendicular distance from nearest defender to segment $\overline{\mathbf{p}_i \mathbf{p}_j}$
+
+### 4.2 Continuous Expected Threat ($\text{xT}$) & ST-GNN Architecture
+
+* **Target Formulation:** Continuous possession-value target $y_t \in [0, 1]$ estimating the probability that the current possession chain results in a goal (or high-value shot/xG event) within horizon $H$ seconds (e.g., $H = 10\text{ s}$ or possession-end outcome).
+* **Spatio-Temporal Graph Neural Network:**
+  $$\mathbf{h}_i^{(l)}(t) = \text{GNNLayer}\!\left(\mathbf{h}_i^{(l-1)}(t),\; \{\mathbf{h}_j^{(l-1)}(t), \mathbf{e}_{ij}(t)\}_{j \in \mathcal{N}(i)}\right)$$
+  followed by temporal sequence aggregation over a sliding window of $T \in [20, 50]$ frames (GRU / 1D Temporal Conv / Temporal Attention) and a pitch-state pooling readout head:
+  $$\widehat{\text{xT}}(G_{t-T+1:t}) = \sigma\!\left(\text{MLP}\left(\text{Pool}\left(\{\mathbf{z}_i(t)\}_{i \in V_t}\right)\right)\right) \in (0, 1)$$
+
+### 4.3 Counterfactual "Player Ghosting" ($\Delta\text{xT}$) & Marginal Tactical Value (MTV)
+
+* **Manual Counterfactual Simulation:** Given a factual frame $G_t$ and a user perturbation $\text{do}(\mathbf{p}_k \leftarrow \mathbf{p}_k')$ (dragging player $k$ to $(x_k', y_k')$ on the 2D canvas), the engine constructs $G_t'$, updates incident edges $\mathbf{e}_{kj}'$, recomputes Voronoi areas $A'(\mathbf{p}')$, and evaluates:
+  $$\Delta\text{xT} = \widehat{\text{xT}}(G_t') - \widehat{\text{xT}}(G_t), \qquad \Delta A_{\text{team}} = A_{\text{team}}(G_t') - A_{\text{team}}(G_t)$$
+* **Post-Match Error Tracking & MTV:** For critical possession frames, let $\mathbf{p}_k^*$ denote the optimal counterfactual positioning within kinematic reachability $\|\mathbf{p}_k^* - \mathbf{p}_k(t-\tau)\|_2 \le v_{\max}\tau$. The player's **Marginal Tactical Value** loss is:
+  $$\text{MTV}_k(t) = \widehat{\text{xT}}(G_t^{\text{actual}}) - \widehat{\text{xT}}\!\left(G_t \mid \text{do}(\mathbf{p}_k \leftarrow \mathbf{p}_k^*)\right)$$
+  Frames where $|\text{MTV}_k(t)|$ exceeds threshold $\theta_{\text{err}}$ are logged as clickable Post-Match Error Audit events, with `DoWhy` / `EconML` adjustment models controlling for observational confounders (scoreline state, match minute / fatigue proxy, and zone).
+
+### 4.4 Automated Tactical Recommender & Broadcast Sync (`FR-04`, `FR-05`)
+
+* **Heuristic / Beam Search Recommender:** Evaluates constrained tactical permutations (defensive line depth $\pm 5\text{ m}$, compact block shifts, pressing trigger adjustments, and bench player role swaps conditioned on historical player profiles) to rank the **Top-3** interventions maximizing $\Delta\text{xT}$ (or minimizing conceded $\Delta\text{xT}$).
+* **Broadcast Synchronization Adapter:** Samples broadcast frames via OpenCV, detects scoreboard ROI, extracts `MM:SS` match clock via Tesseract OCR, applies monotonic temporal smoothing + 30 FPS frame-offset extrapolation fallback on occluded frames, and maps to the nearest 10 Hz tracking frame index within `±0.5 s`.
+
+---
+
+## 5. Draft REST API Contract (`backend/app/`)
+
+All endpoints validate payloads using **Pydantic v2** and enforce **JWT role-based authentication** (except `/health`). Preprocessed match frames and `.pt` / TorchScript ST-GNN weights are preloaded into RAM during FastAPI `lifespan` startup for **sub-200 ms** counterfactual responses.
+
+| Method & Path | Purpose | Request Payload (Summary) | Response Payload (Summary) |
+| :--- | :--- | :--- | :--- |
+| `GET /health` | Readiness & device status | — | `{ status, device, model_loaded, cached_matches, latency_budget_ms }` |
+| `GET /api/v1/matches` | List standardized matches | Query: `provider?` | `{ matches: [{ match_id, home_team, away_team, fps, frame_count }] }` |
+| `GET /api/v1/matches/{match_id}/frames` | Fetch frame window for 60 FPS playback | Query: `start_frame`, `limit<=600` | `{ match_id, fps: 10, frames: [{ frame_idx, timestamp_s, players, ball, baseline_xt }] }` |
+| `POST /api/v1/counterfactual/simulate` | Player ghosting perturbation (`FR-03`) | `{ match_id, frame_idx, perturbations: [{ player_id, new_x, new_y }] }` | `{ baseline_xt, counterfactual_xt, delta_xt, voronoi_delta_m2, inference_ms }` |
+| `POST /api/v1/tactics/optimize` | Top-3 Tactical Recommender (`FR-04`) | `{ match_id, frame_idx, team_side, constraints }` | `{ recommendations: [{ rank, action_type, summary, delta_xt, target_coords }] }` |
+| `GET /api/v1/matches/{match_id}/player-audit` | Post-match MTV error audit log (`FR-03`) | Query: `min_mtv?`, `period?` | `{ match_id, errors: [{ frame_idx, timestamp_s, player_id, mtv_score, delta_xt }] }` |
+| `POST /api/v1/video/sync-frame` | OCR clock-to-frame sync (`FR-05`) | `{ match_id, period, clock_mm_ss }` or video frame metadata | `{ match_id, tracking_frame_idx, timestamp_s, sync_confidence }` |
+
+---
+
+## 6. Local Setup & Cross-Machine Workflow (Laptop $\leftrightarrow$ Primary NVIDIA GPU Desktop)
+
+Because primary ST-GNN training runs on an **NVIDIA GPU Desktop PC** while lightweight development/review also runs on laptops (e.g., `D:\Spatio-Temporal-AI` on Windows with limited `C:\` space):
+
+### 6.1 Switching to Your GPU Desktop (5-Minute Setup)
+
+1. **On this Laptop (once ready to push):**
+   ```bash
+   cd D:\Spatio-Temporal-AI
+   git push -u origin main
+   ```
+2. **On Your GPU Desktop PC:**
+   ```bash
+   git clone https://github.com/khizer-flow/Spatio-Temporal-AI.git
+   cd Spatio-Temporal-AI
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+
+   # Install CUDA-enabled PyTorch FIRST (example for CUDA 12.4; match your driver)
+   pip install torch --index-url https://download.pytorch.org/whl/cu124
+   # Install all accelerator-neutral Tactical-AI dependencies
+   pip install -r requirements.txt
+
+   # Configure .env and verify GPU + PyG + kloppy + Node
+   copy .env.example .env
+   python scripts/verify_env.py
+
+   # Pull raw open datasets (or copy D:\Spatio-Temporal-AI\data\raw via USB/LAN)
+   python scripts/pull_datasets.py
+   ```
+3. **Verify GPU Readiness:** `scripts/verify_env.py` confirms `torch.cuda.is_available() == True`, prints your GPU VRAM, and flags an explicit warning if CPU-only PyTorch was accidentally installed on a machine with `nvidia-smi`.
+
+### 6.2 Laptop Secondary-Drive Setup (`D:\Spatio-Temporal-AI`)
+
+* On machines with small `C:\` drives, keep the entire repository, `.venv`, and `data/` on `D:\Spatio-Temporal-AI` with `.env` setting `TACTICAL_DATA_DIR=./data` (or pointing an absolute `TACTICAL_DATA_DIR=D:/Spatio-Temporal-AI/data` from another working folder).
+* Sync code changes via Git (`main` / feature branches); **never** push raw data or `.pt` weights via Git (share trained `.pt` checkpoints via Google Drive / HuggingFace Hub / LAN when needed).
