@@ -8,7 +8,8 @@
 
 | Exp ID | Date | Git Commit | Hardware / Device | Split ID | Model / Config | Primary Metrics | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `EXP-000` | 2026-12-03 | `phase-0` | CPU (`verify_env.py`) | N/A | Raw Dataset Ingestion Audit | `879,358` 10 Hz frames (`1,137,313` native) | Metrica (3) + SkillCorner (11/20) + StatsBomb 360 (5) |
+| `EXP-000` | 2026-12-03 | `02ecb62` | CPU (`verify_env.py`) | N/A | Raw Dataset Ingestion Audit | `1,416,782` 10 Hz equiv. (`1,674,737` native) | Metrica (3) + SkillCorner (20/20) + StatsBomb 360 (5) |
+| `EXP-001` | 2026-12-03 | `phase-1` | CPU (`export.py --workers 3`) | `split_v1` (`15/4/4`) | Phase 1 DataOps Standardization (`v1`, `config_hash=6afac4961dc8f068`) | `1,352,639` 10 Hz frames (`728,166` alive), `23/23` dir agree, `<=0.518 m` event align, `91.6%` `ml/data_ops` cov | `24,104,183` tracking rows, `101,635` events, `0` SHA-256 errors |
 
 ---
 
@@ -21,11 +22,11 @@ Audited on **2026-12-03** via `scripts/pull_datasets.py` (`TACTICAL_DATA_DIR=D:/
 | Metric | Verified Value | FYP Proposal Target (`OBJ-01`) | Status |
 | :--- | :--- | :--- | :--- |
 | **Metrica Sports Matches (25 Hz)** | `3` full matches (`Sample_Game_1`, `2`, `3`) | `3` matches | **PASS** |
-| **SkillCorner Open Data Matches (10 Hz)** | `11` complete matches pulled (`20` available via `--skillcorner-all`) | `>= 10` matches | **PASS** |
+| **SkillCorner Open Data Matches (10 Hz)** | `20` complete matches pulled (`20/20` via `--skillcorner-all`) | `>= 10` matches | **PASS** |
 | **StatsBomb Open Data 360 Matches** | `5` FIFA World Cup 2022 matches (`events + lineups + 360`) | Event + 360 freeze-frames | **PASS** |
-| **Total Native Continuous Tracking Frames** | **`1,137,313` frames** | — | Verified |
-| **Total Standardized 10 Hz Equiv. Frames** | **`879,358` frames** (`656,954` non-empty active frames) | **`> 750,000` spatial frames** | **PASS** |
-| **Total Raw Disk Footprint (`D:\`)** | **`1,239.29 MB`** (`1.21 GB`) | Stored outside `C:\` & gitignored | **PASS** |
+| **Total Native Continuous Tracking Frames** | **`1,674,737` frames** | — | Verified |
+| **Total Standardized 10 Hz Equiv. Frames** | **`1,416,782` frames** (`1,050,831` non-empty active frames) | **`> 750,000` spatial frames** | **PASS** |
+| **Total Raw Disk Footprint (`D:\`)** | **`2,051.86 MB`** (`2.00 GB`) | Stored outside `C:\` & gitignored | **PASS** |
 
 > *Note on SkillCorner `missing_ball_pct` / `non_empty_frames`:* SkillCorner `_tracking_extrapolated.jsonl` includes pre-kickoff, half-time, and stoppage frames where `player_data` is empty (`[]`) and `ball_data` is `null`. During Phase 1 (`FR-01`), `ml/data_ops/` filters to active in-play frames and linearly interpolates brief occlusions while enforcing strict $105\text{m} \times 68\text{m}$ bounds.
 
@@ -53,7 +54,16 @@ Audited on **2026-12-03** via `scripts/pull_datasets.py` (`TACTICAL_DATA_DIR=D:/
 | `2006363` | Melbourne V FC vs CC Mariners | 10 | 59,101 | 44,347 | 14,754 (24.96%) | 91.11 |
 | `2006229` | Melbourne City vs Macarthur FC | 10 | 59,270 | 44,171 | 15,099 (25.47%) | 90.61 |
 | `1996435` | Sydney FC vs Adelaide United | 10 | 57,621 | 43,531 | 14,090 (24.45%) | 89.40 |
-| **Subtotal** | **11 Matches** *(9 more via `--skillcorner-all`)* | **10** | **707,390** | **484,986** | **222,404 (31.44%)** | **1,015.95** |
+| `1996436` | Auckland FC vs Macarthur FC | 10 | 60,280 | 43,066 | 17,214 (28.56%) | 88.54 |
+| `1986691` | Western Sydney vs Auckland FC | 10 | 59,090 | 43,076 | 16,014 (27.10%) | 88.66 |
+| `1959846` | Melbourne V FC vs Western United | 10 | 58,541 | 42,739 | 15,802 (26.99%) | 88.09 |
+| `1953632` | CC Mariners vs Melbourne City | 10 | 59,250 | 43,912 | 15,338 (25.89%) | 90.42 |
+| `1927964` | Western Sydney vs Wellington P FC | 10 | 59,070 | 44,759 | 14,311 (24.23%) | 92.23 |
+| `1925299` | Brisbane FC vs Perth Glory | 10 | 61,301 | 47,942 | 13,359 (21.79%) | 97.56 |
+| `1899585` | Auckland FC vs Wellington P FC | 10 | 60,530 | 40,681 | 19,849 (32.79%) | 85.90 |
+| `1886347` | Auckland FC vs Newcastle | 10 | 59,061 | 43,458 | 15,603 (26.42%) | 89.98 |
+| `1874553` | Brisbane FC vs Adelaide United | 10 | 60,301 | 44,244 | 16,057 (26.63%) | 91.19 |
+| **Subtotal** | **20 Matches** *(100% of Open Data)* | **10** | **1,244,814** | **878,863** | **365,951 (29.40%)** | **1,828.52** |
 
 ### 1.4 StatsBomb Open Data (Curated World Cup 2022 360 + Event Pack)
 
@@ -74,6 +84,22 @@ Audited on **2026-12-03** via `scripts/pull_datasets.py` (`TACTICAL_DATA_DIR=D:/
 | `kloppy.metrica.load_tracking_epts` | `Sample_Game_3` | 25 Hz | EPTS XML | `500` frames | **PASS** |
 | `kloppy.skillcorner.load` | `2017461` | 10 Hz | `105x68` | `499` frames, `df_shape=(499, 97)` | **PASS** |
 | `kloppy.statsbomb.load` | `3857271` (+ 360) | Events | StatsBomb | `3,733` events, `df_shape=(3733, 24)` | **PASS** |
+
+### 1.6 Phase 1 Standardized 10 Hz Parquet Export & Quality Audit (`v1`, `EXP-001`)
+
+Exported on **2026-12-03** via `python -m ml.data_ops.export --workers 3` (`pipeline_version=v1`, `config_hash=6afac4961dc8f068`, `RANDOM_SEED=42`, `STATIC_HOME_AWAY` 180° rotation, exact 100 ms grid, Savitzky-Golay kinematics, bounded `7,140 m²` Voronoi areas).
+
+| Provider | Matches | Standardized 10 Hz Frames | Strict In-Play `alive` Frames | Tracking Rows | Event Rows | Direction Agreement | Alive OOB (%) | Event-to-Tracking Median Align (m) |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: |
+| **Metrica** (`CSV` + `EPTS`) | `3` | `171,969` | `103,927` | `3,890,651` | `7,274` | `3 / 3` (`0` errors) | `0.0054%–0.0236%` | `0.336–0.518 m` |
+| **SkillCorner** (`OpenData`) | `20` | `1,180,670` | `624,239` | `20,213,532` | `94,361` | `20 / 20` (`0` errors) | `0.0069%–0.0795%` | `0.003–0.254 m` |
+| **Total (`v1`)** | **`23`** | **`1,352,639`** | **`728,166`** | **`24,104,183`** | **`101,635`** | **`23 / 23` (100%)** | **`<= 0.0795%`** | **`<= 0.518 m`** |
+
+* **Integrity & Unit Test Verification:** `verify_checksums` reported `0` errors across all `94` Parquet/JSON files in `processed/v1` and the packaged Kaggle bundle (`cloud_bundle/tactical-ai-processed-v1`). `pytest` passed **36/36** tests with **91.6%** coverage on `ml/data_ops/` (**90%** overall; NFR target `>= 85%`), including a regression test catching `kloppy==3.19.1`'s Metrica CSV Y-flip (`Sample_Game_1`: `35.05 m -> 0.518 m`; `Sample_Game_2`: `36.653 m -> 0.473 m`).
+* **Deterministic Match-Level Split (`configs/splits/split_v1.json`, `seed=42`, `manifest_hash=7b7c5e07aff388a5`, zero `match_id` overlap):**
+  * **Train (`15`):** `Sample_Game_2` + `14` SkillCorner matches (`1886347`, `1899585`, `1925299`, `1953632`, `1959846`, `1996436`, `2006229`, `2007448`, `2007721`, `2010085`, `2011166`, `2013725`, `2016236`, `2017461`)
+  * **Val (`4`):** `Sample_Game_1`, `1927964`, `2006363`, `2015213`
+  * **Test (`4`):** `Sample_Game_3`, `1874553`, `1986691`, `1996435`
 
 ---
 

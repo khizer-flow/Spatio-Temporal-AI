@@ -8,8 +8,8 @@
 
 ## Active Sprint Status & Blockers
 
-* **Current Phase:** Phase 0 Complete — Ready for Phase 1 (`30% First Iteration` Sprint Kickoff)
-* **Immediate Evaluation Target:** **30% FYP Defense** (Kloppy DataOps ETL + Coordinate Validation across `>750,000` frames + Baseline/ST-GNN PyG training scripts with initial loss curves + Preliminary FastAPI setup)
+* **Current Phase:** Phase 1 Complete — Ready for Phase 2 (`Dynamic Pitch Graph Builder & Baseline xT` on Desktop PC / Cloud)
+* **Immediate Evaluation Target:** **30% FYP Defense** (Phase 1 DataOps complete across `1.35M` 10 Hz frames; next: Phase 2 PyG pitch graph builder + baseline xT, early Phase 3 ST-GNN loss curves, preliminary FastAPI skeleton)
 * **Hardware / Storage Note:**
   * Local development runs on CPU (Intel 11th-gen laptop ~16 GB RAM; Desktop i7-10700K / 32 GB RAM with AMD RX 580 upgrading to RX 6600 XT — no local NVIDIA CUDA).
   * Heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs** (optional RX 6600 XT experimental DirectML or bare-metal Linux ROCm).
@@ -18,6 +18,7 @@
 
 ### Changelog
 
+* **2026-12-03 (Phase 1):** Implemented full `ml/data_ops/` pipeline (`config.py`, `schemas.py`, `ingest.py`, `transforms.py`, `kinematics.py`, `resample.py`, `ball_state.py`, `events.py`, `voronoi.py`, `export.py`), shared `ml/common/` utilities (`device.py`, `integrity.py`, `runtime.py`), `ml/evaluation/splits.py`, cloud bootstrap/packaging (`scripts/cloud_bootstrap.py`, `scripts/package_processed.py`, `notebooks/cloud_quickstart.ipynb`), and 36 pytest tests (**91.6%** coverage on `ml/data_ops/`). Fixed `kloppy==3.19.1` Metrica CSV Y-axis flip (reducing event-to-ball alignment error from `~35 m` to `0.47–0.52 m`). Exported all **23** continuous tracking matches (`3` Metrica + `20` SkillCorner = `1,352,639` standardized 10 Hz frames, `728,166` strict `alive` frames, `0` direction mismatches, `0` checksum errors), generated `configs/splits/split_v1.json` (`15/4/4`), and pushed to `origin/main` for Desktop PC handoff.
 * **2026-12-03 (Phase 0):** Initialized repository, organized official FYP PDFs into `docs/`, configured `D:\Spatio-Temporal-AI` Python 3.11 environment + CUDA-portable `requirements.txt`, authored `AGENTS.md` / `DOCUMENTATION.md` / `TRACKING.md` / `RESULTS.md`, and pulled + verified Metrica (3 matches), SkillCorner (11/20 matches; `20` via `--skillcorner-all`), and StatsBomb 360 (5 matches) totaling `879,358` 10 Hz equivalent frames.
 
 ---
@@ -41,7 +42,7 @@
 * [x] Provision Python 3.11 `.venv` on `D:\Spatio-Temporal-AI`, create cross-machine `requirements.txt`, and pass `scripts/verify_env.py` (`Khizer`)
 * [x] Author governance & architecture docs (`AGENTS.md`, `DOCUMENTATION.md`, `TRACKING.md`, `RESULTS.md`, `README.md`) (`All`)
 * [x] Write and execute `scripts/pull_datasets.py` for Metrica (3), SkillCorner (11/20), and StatsBomb 360 (5); run `kloppy` smoke tests and log audit in `RESULTS.md` (`Khizer`)
-* [ ] Push initial Phase 0 commit to `origin/main` after user review and clone onto GPU Desktop (`Khizer`)
+* [x] Push Phase 0 + Phase 1 commits to `origin/main` for Desktop PC handoff (`Khizer`)
 
 ---
 
@@ -49,13 +50,13 @@
 
 *Target: 30% Defense Core Deliverable · Owner: **Khizer***
 
-* [ ] Implement `ml/data_ops/config.py` (Pydantic settings resolving `TACTICAL_DATA_DIR`, `105m x 68m`, `10 Hz`, seed `42`) (`Khizer`)
-* [ ] Implement `ml/data_ops/ingest.py` (`kloppy` loaders for Metrica CSV, Metrica EPTS, SkillCorner JSONL, StatsBomb 360) (`Khizer`)
-* [ ] Implement `ml/data_ops/standardize.py`: resample 25 Hz $\rightarrow$ 10 Hz, transform to center-origin `(0,0)` `105m x 68m`, normalize attacking direction (`+x`), linearly interpolate short missing gaps (`Khizer`)
-* [ ] Implement `ml/data_ops/kinematics.py`: Savitzky-Golay velocity/acceleration vectors with physical speed/accel sanity clamping (`Khizer`)
-* [ ] Implement `ml/data_ops/voronoi.py`: clipped `scipy.spatial.Voronoi` player pitch control ($\text{m}^2$) and team spatial dominance (`Khizer`)
-* [ ] Export standardized `.parquet` match tables into `${TACTICAL_DATA_DIR}/processed/` across all 13 continuous tracking matches (`>750,000` frames) (`Khizer`)
-* [ ] Achieve `>= 85%` pytest coverage on `ml/data_ops/` with strict `[-52.5, 52.5] x [-34.0, 34.0]` zero-inversion boundary tests (`Khizer`)
+* [x] Implement `ml/data_ops/config.py` & `schemas.py` (Pydantic v2 settings resolving `TACTICAL_DATA_DIR`, `105m x 68m`, `10 Hz`, seed `42`, deterministic `config_hash`) (`Khizer`)
+* [x] Implement `ml/data_ops/ingest.py` (`kloppy` loaders for Metrica CSV + Y-flip fix, Metrica EPTS, SkillCorner JSONL, and event feeds) (`Khizer`)
+* [x] Implement `ml/data_ops/transforms.py`, `resample.py`, `ball_state.py`, & `events.py`: exact 100 ms 25 Hz $\rightarrow$ 10 Hz grid, center-origin `(0,0)` `105m x 68m`, 180° `STATIC_HOME_AWAY` orientation validation, alive/possession masks, and event alignment auditing (`Khizer`)
+* [x] Implement `ml/data_ops/kinematics.py`: native-rate glitch removal, short-gap linear interpolation, Savitzky-Golay velocity/acceleration vectors with physical speed/accel clamping (`Khizer`)
+* [x] Implement `ml/data_ops/voronoi.py`: 4-wall mirrored `scipy.spatial.Voronoi` bounded player pitch control (`7,140 m²` exact sum) (`Khizer`)
+* [x] Export standardized `.parquet` match tables (`v1`) + `manifest.json`, `quality_report.json`, and `checksums.sha256` into `${TACTICAL_DATA_DIR}/processed/v1/` across all **23** continuous tracking matches (`1,352,639` 10 Hz frames, `728,166` alive frames) (`Khizer`)
+* [x] Achieve `>= 85%` pytest coverage on `ml/data_ops/` (**91.6%** achieved across 36 tests) with strict `[-52.5, 52.5] x [-34.0, 34.0]` zero-inversion boundary & alignment checks (`Khizer`)
 
 ---
 
@@ -63,7 +64,7 @@
 
 *Target: 30% Defense Core Deliverable · Owner: **Khizer***
 
-* [ ] Implement `ml/evaluation/splits.py`: strict deterministic match-level `train/val/test` splitter with zero `match_id` overlap assertions (`Khizer`)
+* [x] Implement `ml/evaluation/splits.py` and generate `configs/splits/split_v1.json`: strict deterministic match-level `train/val/test` splitter (`15/4/4`) with zero `match_id` overlap assertions (`Khizer`)
 * [ ] Implement `ml/graphs/builder.py`: construct PyG `Data` / temporal window graphs $G_t = (V_t, E_t)$ with 23 nodes (22 players + ball) and proximity/passing/pressure edge features (`Khizer`)
 * [ ] Implement `ml/models/baseline_xt.py`: fast tabular/grid Expected Threat baseline (Logistic / Gradient Boosted / MLP) trained on match-level train split (`Khizer`)
 * [ ] Evaluate baseline xT (Brier Score, ROC-AUC, Log Loss, MSE) on held-out test matches and log in `RESULTS.md` (`Khizer`)

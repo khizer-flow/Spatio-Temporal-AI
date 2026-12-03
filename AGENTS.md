@@ -35,20 +35,28 @@ Spatio-Temporal-AI/
 ├── .gitignore                  # Blocks data/, weights, videos, .venv/, .env, caches
 ├── pyproject.toml              # Project metadata, ruff & pytest configuration
 ├── requirements.txt            # Accelerator-neutral Python dependencies
+├── configs/
+│   └── splits/                 # Deterministic match-level train/val/test splits (split_v1.json)
 ├── docs/                       # Official FYP PDFs (v2.0 Scope + Portal Proposal)
+├── notebooks/
+│   └── cloud_quickstart.ipynb  # Kaggle/Colab GPU bootstrap & verification notebook
 ├── scripts/
+│   ├── cloud_bootstrap.py      # Kaggle/Colab setup preserving preinstalled CUDA torch
+│   ├── package_processed.py    # Builds verified private Kaggle processed dataset bundle
 │   ├── pull_datasets.py        # Downloads & kloppy-verifies Metrica, SkillCorner, StatsBomb
 │   └── verify_env.py           # Verifies Python, PyTorch, PyG, CUDA/CPU, kloppy, Node
 ├── data/                       # Gitignored except data/README.md and .gitkeep
 │   ├── raw/                    # Untouched open-source tracking & event feeds
 │   └── processed/              # Standardized 105m x 68m @ 10 Hz Parquet/NPZ & PyG caches
 ├── ml/
-│   ├── data_ops/               # FR-01: Kloppy loaders, 10 Hz resampling, kinematics, Voronoi
+│   ├── common/                 # Device resolution, SHA-256 integrity, cloud runtime paths
+│   ├── data_ops/               # FR-01: Kloppy loaders, 10 Hz resampling, kinematics, Voronoi, export
 │   ├── graphs/                 # FR-02: Dynamic spatial graph builder G_t = (V_t, E_t)
 │   ├── models/                 # FR-02: Baseline xT models & PyG ST-GNN architectures
 │   ├── counterfactual/         # FR-03/04: Player Ghosting ΔxT, MTV error audit, Heuristic Search
 │   ├── sync/                   # FR-05: OpenCV + Tesseract OCR broadcast clock sync adapter
 │   └── evaluation/             # Match-level splitters, calibration, directional sanity tests
+├── tests/                      # Unit & end-to-end pytest suite (>=85% ml/data_ops coverage)
 ├── backend/
 │   ├── app/                    # FR-06: FastAPI lifespan, JWT auth, Pydantic schemas, routers
 │   └── tests/                  # Pytest API, schema, and <200ms latency tests

@@ -28,12 +28,17 @@ Spatio-Temporal-AI/
 ├── DOCUMENTATION.md        # Architecture, math formulations, API contracts, GPU setup
 ├── TRACKING.md             # Sprint tracker mapped to WP-01..WP-10 & 30%/60%/100% defenses
 ├── RESULTS.md              # Verified dataset audit & reproducible experiment ledger
+├── configs/splits/         # Deterministic match-level splits (split_v1.json)
 ├── docs/                   # Official COMSATS FYP Proposal & Scope PDFs
+├── notebooks/              # Cloud GPU quickstart notebook (Kaggle / Colab)
 ├── scripts/
+│   ├── cloud_bootstrap.py  # Free Cloud GPU bootstrapper (preserves preinstalled CUDA torch)
+│   ├── package_processed.py# Packages SHA-256 verified private Kaggle processed bundle
 │   ├── pull_datasets.py    # Automated Metrica, SkillCorner & StatsBomb 360 downloader + audit
 │   └── verify_env.py       # Python, PyTorch/PyG (CPU/CUDA), kloppy, storage & Node checks
 ├── data/                   # Gitignored raw/ & processed/ (resolved via TACTICAL_DATA_DIR)
-├── ml/                     # DataOps, pitch graphs, ST-GNN models, counterfactuals, video sync
+├── ml/                     # Common utilities, DataOps, pitch graphs, ST-GNN, counterfactuals, sync
+├── tests/                  # Pytest suite (>=85% coverage on ml/data_ops/)
 ├── backend/                # FastAPI async inference & telemetry server
 └── frontend/               # Next.js 14 + TailwindCSS + React-Konva 60 FPS tactical dashboard
 ```
@@ -61,8 +66,17 @@ copy .env.example .env
 python scripts/verify_env.py
 
 # 3. Pull all open datasets (Metrica + all 20 SkillCorner + StatsBomb 360)
-python scripts/pull_datasets.py
+python scripts/pull_datasets.py --skillcorner-all
+
+# 4. Export standardized 10 Hz Parquet dataset (23 matches -> data/processed/v1/)
+python -m ml.data_ops.export --workers 4
+
+# 5. Verify tests, lint, and split integrity (configs/splits/split_v1.json is tracked in git)
+ruff check .
+pytest
 ```
+
+> **Continuing on Desktop PC:** Because raw and processed datasets are gitignored, run steps 1–4 once on your desktop (or copy `data/processed/v1/` via USB/drive and verify with `python scripts/cloud_bootstrap.py --skip-install --check-only`). `configs/splits/split_v1.json` is already tracked in git with `config_hash=6afac4961dc8f068`, so Phase 2 (`ml/graphs/` & `ml/models/baseline_xt.py`) is ready to start immediately.
 
 > **AMD GPU Notes:** RX 580 (`gfx803`) has no current ROCm support. On an RX 6600 XT (`gfx1032`), `torch-directml` on Windows (experimental; PyG scatter ops may fall back to CPU) or native ROCm on bare-metal Linux (`HSA_OVERRIDE_GFX_VERSION=10.3.0`) are optional, while Colab/Kaggle CUDA remains the primary path for ST-GNN training.
 

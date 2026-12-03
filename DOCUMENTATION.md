@@ -163,8 +163,10 @@ Local development runs on a CPU laptop (Intel 11th-gen, ~16 GB RAM, repo at `D:\
    pip install -r requirements.txt
    copy .env.example .env
    python scripts/verify_env.py
-   python scripts/pull_datasets.py
+   python scripts/pull_datasets.py --skillcorner-all
+   python -m ml.data_ops.export --workers 4
    ```
+   *(On the Desktop PC, you can either re-run `pull_datasets.py --skillcorner-all` + `ml.data_ops.export --workers 4` or copy `data/processed/v1/` directly and verify SHA-256 integrity via `python scripts/cloud_bootstrap.py --skip-install --check-only`. The tracked split file `configs/splits/split_v1.json` matches `config_hash=6afac4961dc8f068`.)*
 2. **AMD GPU Guidance:** RX 580 (`gfx803`) is unsupported by current ROCm. For RX 6600 XT (`gfx1032`), `torch-directml` on Windows (experimental; PyG scatter ops may fail or fall back to CPU; set `TACTICAL_DEVICE=directml`) or bare-metal Linux ROCm (`HSA_OVERRIDE_GFX_VERSION=10.3.0`) are optional.
 
 ### 6.2 Cloud CUDA Training & Artifact Serialization
