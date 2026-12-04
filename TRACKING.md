@@ -8,8 +8,8 @@
 
 ## Active Sprint Status & Blockers
 
-* **Current Phase:** Phase 1 Complete — Ready for Phase 2 (`Dynamic Pitch Graph Builder & Baseline xT` on Desktop PC / Cloud)
-* **Immediate Evaluation Target:** **30% FYP Defense** (Phase 1 DataOps complete across `1.35M` 10 Hz frames; next: Phase 2 PyG pitch graph builder + baseline xT, early Phase 3 ST-GNN loss curves, preliminary FastAPI skeleton)
+* **Current Phase:** Phase 2 (`WP-03`) In Progress — **Chunk 2A Complete** (Metrica P2 fix, split audit, `ml/graphs/targets.py`); Next: **Chunk 2B** (`ml/graphs/builder.py` variable-node dynamic pitch graphs)
+* **Immediate Evaluation Target:** **30% FYP Defense** (Phase 1 DataOps complete across `1.35M` 10 Hz frames; Phase 2 Chunk 2A complete; next: Chunk 2B PyG pitch graph builder + Chunk 2C baseline xT, early Phase 3 ST-GNN loss curves, preliminary FastAPI skeleton)
 * **Hardware / Storage Note:**
   * Local development runs on CPU (Intel 11th-gen laptop ~16 GB RAM; Desktop i7-10700K / 32 GB RAM with AMD RX 580 upgrading to RX 6600 XT — no local NVIDIA CUDA).
   * Heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs** (optional RX 6600 XT experimental DirectML or bare-metal Linux ROCm).
@@ -18,6 +18,7 @@
 
 ### Changelog
 
+* **2026-12-04 (Phase 2 — Chunk 2A):** Added `data/cloud_bundle/`, `data/artifacts/`, and `data/**/*.sha256` to `.gitignore`. Caught and fixed a Metrica CSV Period 2 cumulative-timestamp bug in `ml/data_ops/events.py` (`Sample_Game_1` P2 alignment `53.82 m -> 0.480 m`, `Sample_Game_2` P2 alignment `28.78 m -> 0.459 m`, restoring `0` missing Period 2 `possession_team` frames across all 3 Metrica matches), re-exported both matches (`726,148` alive frames across 23 matches), repackaged `cloud_bundle`, and refreshed `split_v1.json` `manifest_hash` (`971c323c449d60cd`, exact same `15/4/4` match IDs). Implemented `ml/graphs/targets.py` (`TargetConfig`, 180° possession-relative rotation helpers, unbroken-possession `y_shot_10s` / `y_goal_10s` target builder, and train-only `12x8` `MarkovTransitionXT` surface with strict leakage guardrails) plus unit tests in `tests/ml/graphs/test_targets.py`.
 * **2026-12-03 (Phase 1):** Implemented full `ml/data_ops/` pipeline (`config.py`, `schemas.py`, `ingest.py`, `transforms.py`, `kinematics.py`, `resample.py`, `ball_state.py`, `events.py`, `voronoi.py`, `export.py`), shared `ml/common/` utilities (`device.py`, `integrity.py`, `runtime.py`), `ml/evaluation/splits.py`, cloud bootstrap/packaging (`scripts/cloud_bootstrap.py`, `scripts/package_processed.py`, `notebooks/cloud_quickstart.ipynb`), and 36 pytest tests (**91.6%** coverage on `ml/data_ops/`). Fixed `kloppy==3.19.1` Metrica CSV Y-axis flip (reducing event-to-ball alignment error from `~35 m` to `0.47–0.52 m`). Exported all **23** continuous tracking matches (`3` Metrica + `20` SkillCorner = `1,352,639` standardized 10 Hz frames, `728,166` strict `alive` frames, `0` direction mismatches, `0` checksum errors), generated `configs/splits/split_v1.json` (`15/4/4`), and pushed to `origin/main` for Desktop PC handoff.
 * **2026-12-03 (Phase 0):** Initialized repository, organized official FYP PDFs into `docs/`, configured `D:\Spatio-Temporal-AI` Python 3.11 environment + CUDA-portable `requirements.txt`, authored `AGENTS.md` / `DOCUMENTATION.md` / `TRACKING.md` / `RESULTS.md`, and pulled + verified Metrica (3 matches), SkillCorner (11/20 matches; `20` via `--skillcorner-all`), and StatsBomb 360 (5 matches) totaling `879,358` 10 Hz equivalent frames.
 
@@ -64,10 +65,9 @@
 
 *Target: 30% Defense Core Deliverable · Owner: **Khizer***
 
-* [x] Implement `ml/evaluation/splits.py` and generate `configs/splits/split_v1.json`: strict deterministic match-level `train/val/test` splitter (`15/4/4`) with zero `match_id` overlap assertions (`Khizer`)
-* [ ] Implement `ml/graphs/builder.py`: construct PyG `Data` / temporal window graphs $G_t = (V_t, E_t)$ with 23 nodes (22 players + ball) and proximity/passing/pressure edge features (`Khizer`)
-* [ ] Implement `ml/models/baseline_xt.py`: fast tabular/grid Expected Threat baseline (Logistic / Gradient Boosted / MLP) trained on match-level train split (`Khizer`)
-* [ ] Evaluate baseline xT (Brier Score, ROC-AUC, Log Loss, MSE) on held-out test matches and log in `RESULTS.md` (`Khizer`)
+* [x] **Chunk 2A:** Implement `ml/evaluation/splits.py`, audit `configs/splits/split_v1.json` vendor distribution (`15/4/4`: Metrica `1/1/1`, SkillCorner `14/3/3`), fix Metrica CSV Period 2 event alignment, and implement `ml/graphs/targets.py` (unbroken-possession `y_shot_10s`/`y_goal_10s` + train-only `12x8` `MarkovTransitionXT`) with unit tests (`Khizer`)
+* [ ] **Chunk 2B:** Implement `ml/graphs/builder.py`: construct native variable-node PyG `Data` / temporal window graphs $G_t = (V_t, E_t)$ (active tracked players + ball, no zero-padding at `(0,0)`, `is_detected`/`was_interpolated` flags, 180° possession-relative rotation, proximity/passing/pressure edge features) with unit tests (`Khizer`)
+* [ ] **Chunk 2C:** Implement `ml/models/baseline_xt.py` & `ml/evaluation/metrics.py`: `12x8` Markov Grid xT + Tabular Spatial/Voronoi HistGradientBoosting/MLP trained on `train` (15), tuned strictly on `val` (4), then ONE locked evaluation pass on `test` (4) logged in `RESULTS.md` (`Khizer`)
 
 ---
 

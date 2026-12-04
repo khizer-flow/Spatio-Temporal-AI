@@ -110,7 +110,9 @@ At each standardized 10 Hz timestamp $t$, the pitch state is represented as a he
 
 ### 4.2 Continuous Expected Threat ($\text{xT}$) & ST-GNN Architecture
 
-* **Target Formulation:** Continuous possession-value target $y_t \in [0, 1]$ estimating the probability that the current possession chain results in a goal (or high-value shot/xG event) within horizon $H$ seconds (e.g., $H = 10\text{ s}$ or possession-end outcome).
+* **Target Formulation (`ml/graphs/targets.py`):**
+  * **Primary Binary Supervision Label (`y_shot_10s` $\in \{0, 1\}$):** Equals `1.0` iff the possessing team's **current unbroken possession chain** produces a `shot` event within horizon $H = 10.0\text{ s}$ strictly inside the same `(match_id, period)` (zero cross-period or cross-match leakage; chains break on opponent turnovers, dead-ball stoppages $> 2.0\text{ s}$, or shot/set-piece restarts). Auxiliary `y_goal_10s` tracks goal-scoring chains under the same constraints. Using `y_shot_10s` avoids extreme match-level goal sparsity (`43` goals vs. `386` shots across the 15 `train` matches) while enabling exact binary evaluation (`Brier`, `ROC-AUC`, `Log Loss`, `ECE`).
+  * **Train-Only `12 x 8` Markov Transition xT Surface (`MarkovTransitionXT`):** Fit strictly on `train` matches (`allowed_train_ids` guardrail) in possession-relative `+x` coordinates via value iteration $V^{(k+1)}(z) = p_{\text{shot}}(z) r(z) + p_{\text{move}}(z) \sum_{z'} T(z \to z') V^{(k)}(z')$, supporting both `mode="shot"` ($r(z)=1$) and `mode="goal"` (distance/angle logistic prior shrunk xG reward) with bilinear or discrete cell lookup.
 * **Spatio-Temporal Graph Neural Network:**
   $$\mathbf{h}_i^{(l)}(t) = \text{GNNLayer}\!\left(\mathbf{h}_i^{(l-1)}(t),\; \{\mathbf{h}_j^{(l-1)}(t), \mathbf{e}_{ij}(t)\}_{j \in \mathcal{N}(i)}\right)$$
   followed by temporal sequence aggregation over a sliding window of $T \in [20, 50]$ frames (GRU / 1D Temporal Conv / Temporal Attention) and a pitch-state pooling readout head:

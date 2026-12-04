@@ -11,7 +11,12 @@ import pytest
 
 from ml.common.integrity import verify_checksums
 from ml.data_ops.config import DataOpsSettings
-from ml.data_ops.events import normalize_metrica_json_events, normalize_skillcorner_events
+from ml.data_ops.events import (
+    event_alignment_error,
+    normalize_metrica_csv_events,
+    normalize_metrica_json_events,
+    normalize_skillcorner_events,
+)
 from ml.data_ops.export import process_match, run_export
 from ml.data_ops.ingest import (
     load_metrica_csv,
@@ -180,6 +185,58 @@ def test_normalize_skillcorner_events_missing_frame_start_not_mapped_to_sentinel
     )
     assert list(out["frame_idx"]) == [0, -1]
     assert list(out["t_ms"]) == [0, -1]
+
+
+def test_normalize_metrica_csv_cumulative_period2_timestamps() -> None:
+    """Cumulative Period 2 Start Time [s] must resolve via Start Frame onto period-relative t_ms."""
+    frames = pd.DataFrame(
+        {
+            "frame_idx": [0, 1, 2, 3, 4],
+            "period": [1, 1, 2, 2, 2],
+            "t_ms": [100, 2850700, 100, 34660, 2949500],
+            "source_frame": [3, 71268, 71271, 72135, 145006],
+        }
+    )
+    raw_ev = pd.DataFrame(
+        {
+            "Team": ["Home", "Away"],
+            "Type": ["PASS", "PASS"],
+            "Subtype": ["", ""],
+            "Period": [1, 2],
+            "Start Frame": [3, 72135],
+            "Start Time [s]": [0.12, 2885.40],
+            "End Frame": [5, 72150],
+            "End Time [s]": [0.20, 2886.00],
+            "From": ["Player5", "Player12"],
+            "To": ["Player6", "Player13"],
+            "Start X": [0.50, 0.40],
+            "Start Y": [0.50, 0.50],
+            "End X": [0.55, 0.35],
+            "End Y": [0.50, 0.50],
+        }
+    )
+    out = normalize_metrica_csv_events(
+        raw_ev,
+        match_id="Sample_Game_1",
+        frames_df=frames,
+        home_attacks_pos_x_by_period={1: True, 2: False},
+    )
+    assert int(out.loc[0, "frame_idx"]) == 0
+    assert int(out.loc[1, "frame_idx"]) == 3
+    assert abs(int(out.loc[1, "t_ms"]) - 34660) <= 50
+
+    # Ball at frame 3 (period 2, rotated 180 deg from x=-10.5 -> +10.5, y=0.0)
+    tracking = pd.DataFrame(
+        {
+            "frame_idx": [0, 3],
+            "entity_id": ["ball", "ball"],
+            "team": ["ball", "ball"],
+            "x": [0.0, 10.5],
+            "y": [0.0, 0.0],
+        }
+    )
+    assert event_alignment_error(out[out["period"] == 1], tracking, provider="metrica") < 1.0
+    assert event_alignment_error(out[out["period"] == 2], tracking, provider="metrica") < 1.0
 
 
 @pytest.mark.data

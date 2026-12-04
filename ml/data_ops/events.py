@@ -69,6 +69,71 @@ def _attach_frame_idx(events_df: pd.DataFrame, frames_df: pd.DataFrame) -> pd.Se
     return out
 
 
+def _resolve_metrica_csv_tms(
+    raw_df: pd.DataFrame,
+    frames_df: pd.DataFrame,
+    frame_col: str,
+    time_col: str,
+    fallback_frame_col: str | None = None,
+    fallback_time_col: str | None = None,
+) -> np.ndarray:
+    """Resolve Metrica CSV event timestamps onto ``frames_df``'s period-relative ``t_ms`` grid.
+
+    Real Metrica CSV files store cumulative match time in ``Start Time [s]`` / ``End Time [s]``
+    for Period 2 while ``kloppy`` resets tracking timestamps at the start of Period 2. Mapping
+    ``Start Frame`` / ``End Frame`` directly against each period's ``(source_frame, t_ms)``
+    relationship yields exact period-relative milliseconds for both cumulative and period-relative
+    Metrica CSV inputs.
+    """
+    sec = pd.to_numeric(raw_df[time_col], errors="coerce")
+    if fallback_time_col is not None and fallback_time_col in raw_df.columns:
+        sec = sec.fillna(pd.to_numeric(raw_df[fallback_time_col], errors="coerce"))
+    out = np.rint(sec.fillna(0.0).to_numpy(dtype=np.float64) * 1000.0).astype(np.int64)
+
+    if (
+        frame_col not in raw_df.columns
+        or frames_df.empty
+        or "source_frame" not in frames_df.columns
+        or "Period" not in raw_df.columns
+    ):
+        return out
+
+    ev_frames = pd.to_numeric(raw_df[frame_col], errors="coerce")
+    if fallback_frame_col is not None and fallback_frame_col in raw_df.columns:
+        ev_frames = ev_frames.fillna(pd.to_numeric(raw_df[fallback_frame_col], errors="coerce"))
+    ev_frames_arr = ev_frames.to_numpy(dtype=np.float64)
+    periods_arr = pd.to_numeric(raw_df["Period"], errors="coerce").fillna(-1).to_numpy(dtype=int)
+
+    for period in np.unique(periods_arr):
+        if period < 0:
+            continue
+        f_p = (
+            frames_df[(frames_df["period"] == int(period)) & (frames_df["source_frame"] >= 0)]
+            .sort_values("source_frame")
+            .drop_duplicates(subset=["source_frame"])
+        )
+        if len(f_p) < 2:
+            continue
+        sf = f_p["source_frame"].to_numpy(dtype=np.float64)
+        ft = f_p["t_ms"].to_numpy(dtype=np.float64)
+        dt_ms = (ft[-1] - ft[0]) / max(sf[-1] - sf[0], 1.0)
+
+        mask = (periods_arr == period) & np.isfinite(ev_frames_arr)
+        if not mask.any():
+            continue
+        ev_f = ev_frames_arr[mask]
+        interp = np.interp(ev_f, sf, ft)
+        below = ev_f < sf[0]
+        above = ev_f > sf[-1]
+        resolved = np.where(
+            below,
+            ft[0] + (ev_f - sf[0]) * dt_ms,
+            np.where(above, ft[-1] + (ev_f - sf[-1]) * dt_ms, interp),
+        )
+        out[mask] = np.maximum(0, np.rint(resolved).astype(np.int64))
+    return out
+
+
 def normalize_metrica_csv_events(
     raw_df: pd.DataFrame,
     match_id: str,
@@ -101,13 +166,20 @@ def normalize_metrica_csv_events(
     team = team.where(team.isin(["home", "away"]), None)
 
     is_goal = (raw_type.str.upper() == "SHOT") & raw_sub.str.upper().str.contains("GOAL", na=False)
-    t_ms = np.rint(
-        pd.to_numeric(df["Start Time [s]"], errors="coerce").fillna(0.0) * 1000.0
-    ).astype(np.int64)
-    t_end_ms = np.rint(
-        pd.to_numeric(df["End Time [s]"], errors="coerce").fillna(df["Start Time [s]"]).fillna(0.0)
-        * 1000.0
-    ).astype(np.int64)
+    t_ms = _resolve_metrica_csv_tms(
+        df,
+        frames_df,
+        frame_col="Start Frame",
+        time_col="Start Time [s]",
+    )
+    t_end_ms = _resolve_metrica_csv_tms(
+        df,
+        frames_df,
+        frame_col="End Frame",
+        time_col="End Time [s]",
+        fallback_frame_col="Start Frame",
+        fallback_time_col="Start Time [s]",
+    )
 
     norm = pd.DataFrame(
         {

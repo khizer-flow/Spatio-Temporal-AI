@@ -6,6 +6,9 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/cloud_bundle/
+data/artifacts/
+data/**/*.sha256
 data/**/*.csv
 data/**/*.json
 data/**/*.jsonl

@@ -9,7 +9,7 @@
 | Exp ID | Date | Git Commit | Hardware / Device | Split ID | Model / Config | Primary Metrics | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `EXP-000` | 2026-12-03 | `02ecb62` | CPU (`verify_env.py`) | N/A | Raw Dataset Ingestion Audit | `1,416,782` 10 Hz equiv. (`1,674,737` native) | Metrica (3) + SkillCorner (20/20) + StatsBomb 360 (5) |
-| `EXP-001` | 2026-12-03 | `phase-1` | CPU (`export.py --workers 3`) | `split_v1` (`15/4/4`) | Phase 1 DataOps Standardization (`v1`, `config_hash=6afac4961dc8f068`) | `1,352,639` 10 Hz frames (`728,166` alive), `23/23` dir agree, `<=0.518 m` event align, `91.6%` `ml/data_ops` cov | `24,104,183` tracking rows, `101,635` events, `0` SHA-256 errors |
+| `EXP-001` | 2026-12-04 | `1aa01ff+P2fix` | CPU (`export.py --workers 4`) | `split_v1` (`15/4/4`) | Phase 1 DataOps Standardization (`v1`, `config_hash=6afac4961dc8f068`, `manifest_hash=971c323c449d60cd`) | `1,352,639` 10 Hz frames (`726,148` alive), `23/23` dir agree, `<=0.513 m` overall & `<=0.557 m` per-period align, `91.8%` `ml/data_ops` cov | Fixed Metrica CSV P2 cumulative timestamp offset (`Sample_Game_1` P2 `53.82->0.480 m`, `Sample_Game_2` P2 `28.78->0.459 m`, `0` missing P2 possession frames) |
 
 ---
 
@@ -91,12 +91,12 @@ Exported on **2026-12-03** via `python -m ml.data_ops.export --workers 3` (`pipe
 
 | Provider | Matches | Standardized 10 Hz Frames | Strict In-Play `alive` Frames | Tracking Rows | Event Rows | Direction Agreement | Alive OOB (%) | Event-to-Tracking Median Align (m) |
 | :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: |
-| **Metrica** (`CSV` + `EPTS`) | `3` | `171,969` | `103,927` | `3,890,651` | `7,274` | `3 / 3` (`0` errors) | `0.0054%–0.0236%` | `0.336–0.518 m` |
+| **Metrica** (`CSV` + `EPTS`) | `3` | `171,969` | `101,909` | `3,890,651` | `7,274` | `3 / 3` (`0` errors) | `0.0054%–0.0236%` | `0.336–0.513 m` (`P1/P2 <= 0.557 m`) |
 | **SkillCorner** (`OpenData`) | `20` | `1,180,670` | `624,239` | `20,213,532` | `94,361` | `20 / 20` (`0` errors) | `0.0069%–0.0795%` | `0.003–0.254 m` |
-| **Total (`v1`)** | **`23`** | **`1,352,639`** | **`728,166`** | **`24,104,183`** | **`101,635`** | **`23 / 23` (100%)** | **`<= 0.0795%`** | **`<= 0.518 m`** |
+| **Total (`v1`)** | **`23`** | **`1,352,639`** | **`726,148`** | **`24,104,183`** | **`101,635`** | **`23 / 23` (100%)** | **`<= 0.0795%`** | **`<= 0.513 m`** |
 
-* **Integrity & Unit Test Verification:** `verify_checksums` reported `0` errors across all `94` Parquet/JSON files in `processed/v1` and the packaged Kaggle bundle (`cloud_bundle/tactical-ai-processed-v1`). `pytest` passed **36/36** tests with **91.6%** coverage on `ml/data_ops/` (**90%** overall; NFR target `>= 85%`), including a regression test catching `kloppy==3.19.1`'s Metrica CSV Y-flip (`Sample_Game_1`: `35.05 m -> 0.518 m`; `Sample_Game_2`: `36.653 m -> 0.473 m`).
-* **Deterministic Match-Level Split (`configs/splits/split_v1.json`, `seed=42`, `manifest_hash=7b7c5e07aff388a5`, zero `match_id` overlap):**
+* **Integrity & Unit Test Verification:** `verify_checksums` reported `0` errors across all `94` Parquet/JSON files in `processed/v1` and the packaged Kaggle bundle (`cloud_bundle/tactical-ai-processed-v1`). `pytest` passed **43/43** tests with **>90%** coverage on `ml/data_ops/` (NFR target `>= 85%`), including regression tests for `kloppy==3.19.1`'s Metrica CSV Y-flip and Period 2 cumulative timestamp offset (`Sample_Game_1` P2: `53.82 m -> 0.480 m`; `Sample_Game_2` P2: `28.78 m -> 0.459 m`; `0` missing P2 `possession_team` frames).
+* **Deterministic Match-Level Split (`configs/splits/split_v1.json`, `seed=42`, `manifest_hash=971c323c449d60cd`, zero `match_id` overlap):**
   * **Train (`15`):** `Sample_Game_2` + `14` SkillCorner matches (`1886347`, `1899585`, `1925299`, `1953632`, `1959846`, `1996436`, `2006229`, `2007448`, `2007721`, `2010085`, `2011166`, `2013725`, `2016236`, `2017461`)
   * **Val (`4`):** `Sample_Game_1`, `1927964`, `2006363`, `2015213`
   * **Test (`4`):** `Sample_Game_3`, `1874553`, `1986691`, `1996435`
@@ -105,7 +105,31 @@ Exported on **2026-12-03** via `python -m ml.data_ops.export --workers 3` (`pipe
 
 ## 2. Expected Threat (xT) Baseline vs. ST-GNN Benchmarks (`OBJ-02`)
 
-*All models must be evaluated on the exact same strict match-level held-out test split (zero `match_id` overlap).*
+### 2.0 Split Vendor Distribution & Train-Only xT Target Audit (Phase 2 — Chunk 2A)
+
+Audited via `python -m ml.graphs.targets` (`split_v1.json`, `config_hash=6afac4961dc8f068`, `manifest_hash=971c323c449d60cd`; **`test` split remains strictly frozen and untouched**):
+
+| Split | Total Matches | Metrica | SkillCorner | Total 10 Hz Frames | Strict `alive` Frames |
+| :--- | :---: | :---: | :---: | ---: | ---: |
+| `train` | `15` | `1` (`Sample_Game_2`) | `14` | `882,472` | `461,672` |
+| `val` | `4` | `1` (`Sample_Game_1`) | `3` | `235,849` | `131,119` |
+| `test` *(frozen)* | `4` | `1` (`Sample_Game_3`) | `3` | `234,318` | `133,357` |
+
+* **Train-Only Horizon Supervision (`461,672` active possession frames, $H = 10.0\text{ s}$, unbroken possession chains):**
+  * `y_shot_10s` positives: **`16,857`** (**`3.65%`** base rate across `386` train shots)
+  * `y_goal_10s` positives: **`1,548`** (**`0.335%`** base rate across `43` train goals)
+* **Train-Only `12 x 8` Markov Transition xT Spatial Monotonicity (`386` shots, `43` goals, `11,972` pass moves, `1,738` losses):**
+
+| Pitch Zone (Possession-Relative `+x`) | Train Frames | Empirical `y_shot_10s` | `MarkovTransitionXT` (`shot`) | `MarkovTransitionXT` (`goal`) |
+| :--- | ---: | :---: | :---: | :---: |
+| Defensive Third (`x < -17.5 m`) | `124,447` | `0.0036` | `0.0239` | `0.0013` |
+| Middle Third (`-17.5 <= x <= 17.5 m`) | `214,862` | `0.0192` | `0.1003` | `0.0052` |
+| Attacking Third (`x > 17.5 m`) | `122,363` | `0.1005` | `0.3307` | `0.0341` |
+| Opponent Penalty Box (`x > 36 m, |y| < 20.16 m`) | `22,802` | `0.1590` | `0.6337` | `0.1049` |
+
+### 2.1 Model Benchmark Scoreboard (`val` & Frozen `test`)
+
+*All models must be evaluated on the exact same strict match-level held-out test split (zero `match_id` overlap). Tuning is performed strictly on `val` (4 matches); `test` (4 matches) is evaluated in one locked pass after baselines freeze.*
 
 | Exp ID | Model Family | Train/Val/Test Split | Device | Brier Score ($\downarrow$) | ROC-AUC ($\uparrow$) | Log Loss ($\downarrow$) | MSE ($\downarrow$) | MAE ($\downarrow$) | ECE ($\downarrow$) |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
