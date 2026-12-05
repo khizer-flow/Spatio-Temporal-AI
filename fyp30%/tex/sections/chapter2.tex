@@ -1,0 +1,212 @@
+\chapter{Requirement Analysis}\label{ch:req}
+
+This chapter establishes the Software Requirements Specification (SRS) for Tactical-AI. It identifies the target user classes, models system scope via UML use case diagrams, derives functional requirements from UI screen mockups, documents fully dressed use cases and analysis-level system sequence diagrams (SSDs), specifies measurable non-functional requirements, and defines external software, hardware, and communications interfaces.
+
+\section{User Classes and Characteristics}\label{sec:userclasses}
+
+Tactical-AI serves three distinct user classes whose technical backgrounds, operational frequencies, and workflow needs govern the system interface and security model.
+
+\textbf{Tactical Analyst / Head Coach (Primary User):} Analysts and coaching staff operate the web dashboard daily during post-match tactical debriefs and pre-match opponent preparation. They possess deep football domain expertise but do not write Python or machine learning code; therefore, they require an intuitive $60\,\text{FPS}$ drag-and-drop 2D pitch interface, immediate visual $\Delta\text{xT}$ and Voronoi feedback, automated top-three tactical recommendations, and synchronized broadcast video playback on standard desktop browsers.
+
+\textbf{Assistant Coach / Match Scout (Primary User):} Assistant coaches and scouts access the platform two to three times per week to review player-specific Marginal Tactical Value (MTV) error logs and export audit summaries. They rely on role-based authenticated views, clickable timeline jumps to critical error frames, and downloadable CSV or JSON match reports without altering model checkpoints or dataset splits.
+
+\textbf{ML Engineer / System Administrator (Administrative User):} Technical engineers maintain the Python DataOps ingestion pipeline, manage dataset checksums and match-level splits, train and validate ST-GNN models on cloud CUDA GPUs, configure JWT user roles, and monitor FastAPI inference latency via health diagnostics.
+
+\section{Use Case Diagram(s)}\label{sec:usecase}
+
+The behavioral boundary of Tactical-AI is captured in \figref{fig:usecase}, which separates primary human actors on the left from secondary external data sources on the right. Every interactive capability inside the platform requires authenticated access and shares standardized match-level state.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_usecase.jpg}
+  \caption{Tactical-AI system use case diagram showing primary actors, external feeds, and core functional boundaries.}
+  \label{fig:usecase}
+\end{figure}
+
+As shown in \figref{fig:usecase}, the Tactical Analyst / Head Coach interacts with match inspection, counterfactual player ghosting ($\Delta\text{xT}$), top-three tactical optimization, and post-match MTV auditing. Simulating player ghosting includes inspecting the $10\,\text{Hz}$ Voronoi pitch timeline and can optionally extend into automated optimization or broadcast video synchronization via OCR clock matching. The Assistant Coach / Match Scout inspects matches, reviews MTV audits, and exports reports, while the ML Engineer / Admin manages DataOps ingestion and ST-GNN training against open tracking feeds from Metrica Sports and SkillCorner \cite{metrica2020,skillcorner2024}.
+
+\section{Requirement Identifying Technique}\label{sec:mockup}
+
+Functional requirements in Tactical-AI were elicited through **mockup-based requirement analysis** \cite{wiegers2013}. Following an iterative screen-first workflow, core operational workflows were decomposed into four primary UI views (\texttt{M1} through \texttt{M4}), interactive elements were tagged with unique element identifiers (\texttt{E1} through \texttt{E12}), and each interactive capability was mapped to a verifiable functional requirement in \secref{sec:fr}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_mockups_m1_m2.jpg}
+  \caption{Screen mockups M1 (JWT login and standardized match library) and M2 (60 FPS interactive pitch canvas and counterfactual ghosting HUD).}
+  \label{fig:mockups_12}
+\end{figure}
+
+Screen \texttt{M1} (\figref{fig:mockups_12}, left) captures user authentication (\texttt{E1}), provider-filtered standardized match selection (\texttt{E2}), and optional broadcast video attachment (\texttt{E3}). Screen \texttt{M2} (\figref{fig:mockups_12}, right) presents the $60\,\text{FPS}$ React-Konva 2D pitch where users drag players to ghost positions (\texttt{E4}), read live $\Delta\text{xT}$ and Voronoi area shifts in the tactical HUD (\texttt{E5}), and scrub the $10\,\text{Hz}$ match timeline (\texttt{E6}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_mockups_m3_m4.jpg}
+  \caption{Screen mockups M3 (automated Top-3 tactical recommender and clickable MTV error audit log) and M4 (dual-pane broadcast video and pitch synchronization).}
+  \label{fig:mockups_34}
+\end{figure}
+
+Screen \texttt{M3} (\figref{fig:mockups_34}, left) exposes the Top-3 beam search recommender (\texttt{E7}), the clickable MTV error log (\texttt{E8}), and audit report export (\texttt{E9}). Screen \texttt{M4} (\figref{fig:mockups_34}, right) couples the broadcast video player and scoreboard ROI display (\texttt{E10}) with OCR clock synchronization controls (\texttt{E11}) and dual-pane timeline parity (\texttt{E12}). Note that these wireframes represent structural requirement models rather than final visual styling.
+
+\section{Functional Requirements}\label{sec:fr}
+
+Every feature derived from the DataOps, ML, backend, and UI mockups is formally specified in \tabref{tab:frformat} alongside its governing business rule.
+
+\begin{table}[H]
+  \centering
+  \caption{Functional requirements derived from system modules and screen mockups}
+  \label{tab:frformat}
+  \small
+  \begin{tabular}{|L{3.2cm}|L{6.4cm}|L{4.4cm}|}
+    \hline
+    \textbf{Feature (Mockup, Element)} & \textbf{Functional Requirement (ID: Statement)} & \textbf{Business Rule} \\ \hline
+    JWT Authentication (\texttt{M1}, \texttt{E1}) & \textbf{FR1.1:} The system shall authenticate users via signed JWT tokens and enforce role-based access control. & Protected routes reject expired tokens and restrict model-admin calls to the Admin role. \\ \hline
+    Match Library (\texttt{M1}, \texttt{E2}) & \textbf{FR1.2:} The system shall list standardized $10\,\text{Hz}$ matches with provider, team, and frame-count metadata. & Only SHA-256 verified Parquet v1 matches appear in the catalog. \\ \hline
+    DataOps Standardization (\texttt{Backend CLI}) & \textbf{FR2.1:} The system shall normalize Metrica, SkillCorner, and StatsBomb feeds to $105\,\text{m} \times 68\,\text{m}$ center $(0,0)$ at $10\,\text{Hz}$ with Voronoi areas. & Period 2 coordinates undergo a $180^\circ$ rotation so home always attacks toward $+x$. \\ \hline
+    Pitch Graph \& ST-GNN (\texttt{Backend ML}) & \textbf{FR2.2:} The system shall construct variable-node graphs $G_t = (V_t, E_t)$ and predict continuous $\text{xT} \in [0, 1]$. & Graphs rotate $180^\circ$ into possession-relative $+x$ before computing edge features. \\ \hline
+    2D Pitch Playback (\texttt{M2}, \texttt{E6}) & \textbf{FR3.1:} The system shall render all twenty-two players, the ball, velocity vectors, and Voronoi polygons at $60\,\text{FPS}$. & Frame windows are capped at $\le 600$ frames per request to sustain smooth streaming. \\ \hline
+    Player Ghosting (\texttt{M2}, \texttt{E4}--\texttt{E5}) & \textbf{FR4.1:} The system shall allow dragging one or more players to new $(x, y)$ coordinates and compute updated $\widehat{\text{xT}}$, $\Delta\text{xT}$, and Voronoi $\Delta\text{m}^2$. & Perturbed coordinates are clamped strictly within $[-52.5, 52.5] \times [-34.0, 34.0]\,\text{m}$. \\ \hline
+    Tactical Optimizer (\texttt{M3}, \texttt{E7}) & \textbf{FR5.1:} The system shall execute constrained beam search and return the top three tactical interventions ranked by $\Delta\text{xT}$ gain. & Candidate shifts respect physical reachability and tactical formation bounds. \\ \hline
+    MTV Error Audit (\texttt{M3}, \texttt{E8}--\texttt{E9}) & \textbf{FR5.2:} The system shall compute confounder-adjusted MTV error logs, allow timeline jumping, and export JSON/CSV reports. & Events with $|\text{MTV}_k(t)| \ge \theta_{\text{err}}$ include scoreline and minute adjustments. \\ \hline
+    Broadcast OCR Sync (\texttt{M4}, \texttt{E10}--\texttt{E12}) & \textbf{FR6.1:} The system shall extract scoreboard \texttt{MM:SS} clocks via OpenCV and Tesseract OCR and map video frames to $10\,\text{Hz}$ tracking indices. & Monotonic smoothing and $30\,\text{FPS}$ extrapolation keep sync error within $\pm 0.5\,\text{s}$. \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Detailed Use Case}\label{sec:detaileduc}
+
+To detail non-trivial workflows, fully dressed specifications are documented for the three primary operational use cases: Counterfactual Player Ghosting Simulation (\tabref{tab:uc1}), Automated Tactical Optimization and MTV Auditing (\tabref{tab:uc2}), and Broadcast Video Synchronization (\tabref{tab:uc3}).
+
+\begin{table}[H]
+  \centering
+  \caption{Detailed use case: Counterfactual Player Ghosting Simulation}
+  \label{tab:uc1}
+  \begin{tabular}{|L{4cm}|L{10cm}|}
+    \hline
+    \textbf{Use Case ID} & UC-01 \\ \hline
+    \textbf{Use Case Name} & Simulate Counterfactual Player Ghosting ($\Delta\text{xT}$) \\ \hline
+    \textbf{Actor(s)} & Tactical Analyst / Head Coach (Primary) \\ \hline
+    \textbf{Pre-condition} & User holds a valid JWT session, a verified match is loaded in RAM, and playback is paused on a valid in-play frame $t$. \\ \hline
+    \textbf{Main Success Scenario} & 1. Analyst inspects factual player positions, ball carrier, and baseline $\widehat{\text{xT}}(G_t)$ on canvas \texttt{M2}.\newline
+      2. Analyst drags one or more player markers to counterfactual coordinates $(x_k', y_k')$.\newline
+      3. Frontend sends \texttt{POST /api/v1/counterfactual/simulate} with perturbation payload.\newline
+      4. Backend clamps coordinates to pitch bounds, recomputes Voronoi areas and incident edges for $G_t'$, and runs ST-GNN inference.\newline
+      5. System returns baseline $\text{xT}$, counterfactual $\text{xT}$, $\Delta\text{xT}$, Voronoi $\Delta\text{m}^2$, and inference latency.\newline
+      6. Dashboard updates the live HUD and renders counterfactual Voronoi polygons. \\ \hline
+    \textbf{Alternate Flow} & 2a. User drags marker outside pitch boundary: UI snaps coordinates to $[-52.5, 52.5] \times [-34.0, 34.0]\,\text{m}$.\newline
+      4a. Frame lacks active possession or sufficient context: system evaluates $T=1$ fallback or returns HTTP 422 validation detail. \\ \hline
+    \textbf{Post-condition} & Counterfactual $\Delta\text{xT}$ and Voronoi overlays are displayed within $200\,\text{ms}$ without mutating stored ground-truth Parquet data. \\ \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Detailed use case: Automated Top-3 Tactical Optimization and MTV Audit}
+  \label{tab:uc2}
+  \begin{tabular}{|L{4cm}|L{10cm}|}
+    \hline
+    \textbf{Use Case ID} & UC-02 \\ \hline
+    \textbf{Use Case Name} & Generate Top-3 Tactical Recommendations and MTV Error Audit \\ \hline
+    \textbf{Actor(s)} & Tactical Analyst / Head Coach, Assistant Coach (Primary) \\ \hline
+    \textbf{Pre-condition} & User is authenticated and viewing an active match in screens \texttt{M2}/\texttt{M3}. \\ \hline
+    \textbf{Main Success Scenario} & 1. Analyst selects target team side and submits \texttt{POST /api/v1/tactics/optimize} at frame $t$.\newline
+      2. Beam search evaluates defensive line depth shifts, pressing triggers, and role swaps against the ST-GNN.\newline
+      3. System ranks and returns the Top-3 interventions maximizing tactical $\Delta\text{xT}$ gain.\newline
+      4. Assistant Coach queries \texttt{GET /api/v1/matches/\{id\}/player-audit} to retrieve DoWhy-adjusted MTV errors and clicks an error row to jump directly to frame $t$. \\ \hline
+    \textbf{Alternate Flow} & 2a. No candidate perturbation improves over baseline under kinematic constraints: system reports empty improvement delta with diagnostic summary. \\ \hline
+    \textbf{Post-condition} & Top-3 ranked recommendations can be previewed directly on the pitch canvas and exported as JSON/CSV. \\ \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Detailed use case: Broadcast Video Synchronization via OCR}
+  \label{tab:uc3}
+  \begin{tabular}{|L{4cm}|L{10cm}|}
+    \hline
+    \textbf{Use Case ID} & UC-03 \\ \hline
+    \textbf{Use Case Name} & Synchronize Broadcast Video Stream via OCR Clock \\ \hline
+    \textbf{Actor(s)} & Tactical Analyst (Primary), Broadcast Video Stream (Secondary) \\ \hline
+    \textbf{Pre-condition} & Match tracking feed is loaded and a broadcast MP4 clip with a scoreboard clock is selected in screen \texttt{M4}. \\ \hline
+    \textbf{Main Success Scenario} & 1. Analyst seeks to a video timestamp or clicks sync lock.\newline
+      2. Backend OpenCV adapter crops the scoreboard ROI and runs Tesseract OCR to parse \texttt{MM:SS} and match period.\newline
+      3. Monotonic temporal smoother validates the clock reading against nearby samples.\newline
+      4. System maps the clock to the nearest $10\,\text{Hz}$ \texttt{tracking\_frame\_idx} and returns sync confidence.\newline
+      5. Dashboard locks dual-pane playback between the broadcast video and 2D pitch canvas. \\ \hline
+    \textbf{Alternate Flow} & 2a. Scoreboard is occluded by a replay graphic or camera cut: smoother triggers $30\,\text{FPS}$ linear extrapolation from the last high-confidence anchor and lowers sync confidence flag. \\ \hline
+    \textbf{Post-condition} & Broadcast playback aligns with $10\,\text{Hz}$ tracking telemetry within $\pm 0.5\,\text{s}$. \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{System Sequence Diagram (Analysis Level)}\label{sec:ssd}
+
+Analysis-level system sequence diagrams treat Tactical-AI as a single black-box boundary (\texttt{:TacticalAI}) to capture external actor events and system responses in strict chronological order \cite{pressman2020}. \figref{fig:ssd_ghosting} illustrates the interaction flow for \texttt{UC-01} (counterfactual player ghosting).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_ssd_ghosting.jpg}
+  \caption{Analysis-level system sequence diagram for UC-01 (counterfactual player ghosting simulation).}
+  \label{fig:ssd_ghosting}
+\end{figure}
+
+Similarly, \figref{fig:ssd_optimize_sync} presents the analysis-level black-box interactions for \texttt{UC-02} (Top-3 tactical optimization and MTV auditing) and \texttt{UC-03} (broadcast video clock synchronization via OCR).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{fig_ssd_optimize_sync.jpg}
+  \caption{Analysis-level system sequence diagram for UC-02 (Top-3 optimization and MTV audit) and UC-03 (broadcast video OCR synchronization).}
+  \label{fig:ssd_optimize_sync}
+\end{figure}
+
+\section{Non-Functional Requirements}\label{sec:nfr}
+
+Quantitative quality attributes governing response latency, rendering throughput, reliability, and security are summarized in \tabref{tab:nfr} and elaborated in the subsections below.
+
+\begin{table}[H]
+  \centering
+  \caption{Non-functional requirements summary}
+  \label{tab:nfr}
+  \begin{tabular}{|c|L{3.0cm}|L{9.2cm}|}
+    \hline
+    \textbf{ID} & \textbf{Category} & \textbf{Requirement} \\ \hline
+    NFR-01 & Performance & Counterfactual simulation API (\texttt{/simulate}) shall respond in $\le 200\,\text{ms}$ ($p95$); 2D pitch canvas shall render at $\ge 60\,\text{FPS}$. \\ \hline
+    NFR-02 & Reliability & DataOps coordinate normalization transforms shall maintain $\ge 85\%$ unit test coverage with zero pitch boundary violations and SHA-256 verification. \\ \hline
+    NFR-03 & Security & All protected API endpoints shall validate signed JWT tokens with RBAC and strict Pydantic v2 input schemas. \\ \hline
+    NFR-04 & Usability & Analysts shall execute drag-and-drop ghosting and view $\Delta\text{xT}$ and Top-3 suggestions without writing code or CLI commands. \\ \hline
+    NFR-05 & Sync Accuracy & Broadcast OCR synchronization shall align video clocks to $10\,\text{Hz}$ tracking frames within $\pm 0.5\,\text{s}$. \\ \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Reliability}
+
+The system ensures deterministic reproducibility and telemetry integrity across all stages of the pipeline. Standardized Parquet match archives include SHA-256 checksum manifests verifying zero file corruption across machine transfers, while DataOps normalization and kinematic transforms maintain at least $85\%$ automated pytest coverage with explicit zero-inversion boundary assertions. Model training and evaluation enforce fixed random seeds and strict match-level splitting so zero temporal leakage occurs across training, validation, and held-out test partitions.
+
+\subsection{Usability}
+
+Tactical-AI eliminates data-science friction for football coaches by encapsulating graph reconstruction, Voronoi recalculation, and neural inference behind a single drag-and-drop pitch interaction. Color-coded team markers, live $\Delta\text{xT}$ badges, shaded Voronoi space polygons, and plain-English Top-3 intervention summaries ensure a tactical analyst can interpret simulation results within seconds of pausing a clip.
+
+\subsection{Performance}
+
+To sustain interactive tactical exploration on CPU-only serving hardware, FastAPI preloads standardized match tensors and ST-GNN weights into RAM during server startup. Combined graph plus Voronoi reconstruction ($\approx 2.8\,\text{ms}$) and $T=10$ ST-GNN CPU inference ($\approx 26.2\,\text{ms}$) allow the counterfactual endpoint to stay well below the $200\,\text{ms}$ $p95$ budget. On the client side, React-Konva hardware-accelerated canvas layers sustain $\ge 60\,\text{FPS}$ playback and dragging.
+
+\subsection{Security}
+
+All user-facing REST endpoints outside \texttt{/health} enforce stateless JSON Web Token (JWT) authentication and role-based authorization separating Coach, Analyst, and Admin privileges. Every request payload undergoes strict Pydantic v2 validation to prevent malformed coordinate arrays, out-of-range frame indices, or path-traversal attempts. No proprietary datasets or authentication secrets are ever committed to version control.
+
+\section{External Interface Requirements}\label{sec:interfaces}
+
+This section specifies the external interfaces connecting Tactical-AI to human users, external data stores, software runtimes, and network protocols.
+
+\subsection{User Interface Requirements}
+
+The web interface adheres to a unified dark/light tactical workspace built with Next.js 14 and TailwindCSS at a minimum target viewport of $1280 \times 720$ pixels. Interactive pitch elements use high-contrast team colors, clear hover tooltips, numeric $\Delta\text{xT}$ delta indicators (green for threat reduction when defending, blue for attacking threat gain), keyboard play/pause and frame-step shortcuts, and inline validation alerts for out-of-bounds operations.
+
+\subsection{Software Interfaces}
+
+The backend integrates with Python 3.11 scientific libraries including \texttt{kloppy} ($\ge 3.18$) for provider ingestion, PyTorch ($\ge 2.5$) and PyTorch Geometric ($\ge 2.6$) for graph inference, SciPy ($\ge 1.14$) for Voronoi geometry, DoWhy/EconML for causal adjustment, FastAPI ($\ge 0.115$) with Uvicorn for HTTP serving, and OpenCV plus Tesseract OCR for broadcast clock extraction. Storage interfaces read and write Apache Parquet via PyArrow and serialized PyTorch checkpoints using portable \texttt{weights\_only=True} loading.
+
+\subsection{Hardware Interfaces}
+
+During development and serving, Tactical-AI interfaces with standard x86\_64 CPU memory and storage ($16\,\text{GB}$ RAM minimum, secondary storage drive via \texttt{TACTICAL\_DATA\_DIR} to avoid primary SSD exhaustion). Heavy multi-epoch ST-GNN training interfaces transparently with NVIDIA CUDA GPUs (T4/P100) on cloud notebooks through a centralized device resolver (\texttt{ml/common/device.py}) without requiring local CUDA hardware.
+
+\subsection{Communications Interfaces}
+
+Client--server communication between the Next.js frontend and FastAPI backend occurs over HTTPS/HTTP REST using JSON request and response bodies authenticated via Bearer JWT headers. Dataset acquisition scripts fetch open-source Metrica, SkillCorner, and StatsBomb archives over HTTPS, while cloud training runners authenticate to Kaggle storage over encrypted API tokens.

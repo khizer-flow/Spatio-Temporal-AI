@@ -1,0 +1,181 @@
+\chapter{Introduction and Problem Definition}\label{ch:intro}
+
+This chapter introduces the Tactical-AI platform and establishes its problem domain, motivation, measurable objectives, operational scope, and modular decomposition. It also reviews related academic literature and commercial platforms, justifies the selected tools and incremental software lifecycle, and highlights the original technical contributions of the project alongside their alignment with undergraduate computer science coursework.
+
+\section{Overview of the Project}\label{sec:overview}
+
+Tactical-AI is an end-to-end prescriptive football analytics platform designed to bridge the gap between raw optical tracking telemetry and interactive tactical decision-making. Instead of evaluating matches solely through post-hoc event logs or static possession percentages, the system standardizes multi-provider tracking data onto a canonical $105\,\text{m} \times 68\,\text{m}$ pitch grid at $10\,\text{Hz}$, converts every game state into a dynamic spatial graph over all twenty-two players and the ball, and employs a Spatio-Temporal Graph Neural Network (ST-GNN) to estimate continuous Expected Threat ($\text{xT}$).
+
+Through an asynchronous FastAPI inference backend and a $60\,\text{FPS}$ Next.js and React-Konva interactive tactical canvas, coaches and match analysts can drag and reposition players on the pitch to simulate counterfactual plays, inspect real-time $\Delta\text{xT}$ and Voronoi space control shifts within $200\,\text{ms}$, review confounder-adjusted Marginal Tactical Value (MTV) error logs, generate the top three tactical recommendations via beam search, and synchronize broadcast video clocks with tracking timelines using optical character recognition (OCR). The remainder of this report details the requirements specification in \chapref{ch:req} and the complete system design and architecture in \chapref{ch:design}.
+
+\section{Vision Statement}
+
+Following the structured product vision template of Wiegers and Beatty \cite{wiegers2013}, the long-term purpose and differentiating value of Tactical-AI are defined as follows:
+
+\textbf{For} football coaches, tactical analysts, and sports data researchers \textbf{who} struggle to evaluate off-ball positioning and test ``what-if'' tactical adjustments from static event logs and disconnected video feeds, \textbf{the} Tactical-AI platform \textbf{is} a full-stack prescriptive match simulation and auditing workbench \textbf{that} computes continuous spatio-temporal threat, supports interactive counterfactual player ghosting, recommends optimal tactical interventions, and synchronizes broadcast footage with tracking telemetry. \textbf{Unlike} existing descriptive dashboards and proprietary black-box suites that report only what happened on the ball, \textbf{our product} exposes an open, physics-aware graph neural simulation engine capable of quantifying how alternative player movements alter scoring threat and pitch control in real time.
+
+\section{Project Background}
+
+Association football analytics has undergone a rapid shift from coarse box-score counting toward fine-grained spatial telemetry. Modern stadiums and broadcast computer-vision pipelines record player and ball $(x, y)$ coordinates at $10\,\text{Hz}$ to $25\,\text{Hz}$, yielding over one million spatial frames across a small sample of matches \cite{metrica2020,skillcorner2024}. While early analytical frameworks such as Expected Goals ($\text{xG}$) and discrete Markov Expected Threat ($\text{xT}$) \cite{singh2019xt} quantified the value of shots and on-ball actions, football remains a continuous team invasion sport in which off-ball runs, pressing shadows, and defensive compactness dictate whether a dangerous passing lane ever opens.
+
+Pitch control and spatial dominance models \cite{fernandez2018pitch} demonstrated that Voronoi tessellations and velocity-aware arrival times capture off-ball space ownership effectively, yet static spatial heuristics do not learn multi-agent relational interactions across time. Graph Neural Networks (GNNs), particularly dynamic attention architectures such as GATv2 \cite{brody2022gatv2} paired with Gated Recurrent Units (GRUs) \cite{cho2014gru}, provide permutation-equivariant message passing over unordered sets of players and naturally model passing corridors, pressing pressure, and temporal momentum. Combining these models with structural causal inference \cite{pearl2009causality,sharma2020dowhy} allows practitioners to move beyond correlation and audit individual positioning decisions objectively.
+
+\section{Problem Statement}
+
+Football coaching staff and tactical analysts routinely invest several hours after each match manually scrubbing broadcast video and reviewing spreadsheet event summaries to diagnose defensive breakdowns and missed attacking opportunities. Despite the availability of open tracking and event feeds, existing analytical workflows suffer from four costly technical and operational failures.
+
+First, conventional on-ball models ignore the simultaneous coordinates, velocities, and accelerations of the twenty-one off-ball players, causing identical ball positions to receive identical threat scores regardless of whether a defender is blocking the passing lane or out of position. Second, raw datasets from different providers use incompatible coordinate origins, field dimensions, period orientations, and sampling rates (for example, $25\,\text{Hz}$ normalized top-left coordinates in Metrica CSV versus $10\,\text{Hz}$ center-origin meters in SkillCorner), leading to high-cost preprocessing errors and coordinate inversions when merged. Third, analysts lack an accessible, low-latency ``what-if'' tool to move a defender or midfielder on screen and immediately observe the mathematical impact on expected threat and pitch control. Fourth, broadcast match footage and tracking datasets reside in separate timelines, forcing coaches to manually match game clocks across unaligned streams.
+
+\section{Current System}
+
+Current tactical analysis in semi-professional clubs, university research labs, and standard scouting departments relies on a fragmented combination of manual video tagging tools, spreadsheet event tables, and proprietary commercial suites such as StatsBomb IQ, Wyscout, or Second Spectrum. Analysts manually pause broadcast clips, annotate still frames with static arrows, and cross-reference post-match event CSVs containing pass counts or $\text{xG}$ totals.
+
+Even in well-resourced clubs, commercial video-tracking portals operate as closed, expensive ecosystems that expose pre-computed descriptive heatmaps and physical sprint metrics without open access to the underlying predictive weights, counterfactual simulation APIs, or confounder-adjusted player error logs. Smaller clubs and academic researchers cannot inspect model internals, customize tactical constraints, or run interactive sub-second ghosting experiments on open tracking repositories.
+
+\section{Problem Solution}
+
+Tactical-AI resolves these limitations through a unified, modular architecture spanning standardized telemetry ingestion, graph deep learning, causal simulation, computer vision, and interactive web visualization. First, a deterministic DataOps pipeline built atop \texttt{kloppy} \cite{kloppy2024} harmonizes heterogeneous Metrica, SkillCorner, and StatsBomb feeds onto a canonical $105\,\text{m} \times 68\,\text{m}$ center-origin grid at $10\,\text{Hz}$ with Savitzky--Golay kinematic smoothing and bounded Voronoi pitch control areas summing strictly to $7{,}140\,\text{m}^2$.
+
+Second, a dynamic pitch graph builder transforms each frame into a variable-node PyTorch Geometric graph $G_t = (V_t, E_t)$ rotated into possession-relative coordinates, enabling a GATv2+GRU ST-GNN to learn continuous $\text{xT} \in [0, 1]$ over unbroken $10\,\text{s}$ possession chains. Third, a counterfactual ghosting engine lets users perturb any player coordinate $\text{do}(\mathbf{p}_k \leftarrow \mathbf{p}_k')$ to evaluate threat delta:
+\begin{equation}
+  \Delta\text{xT} = \widehat{\text{xT}}(G_t') - \widehat{\text{xT}}(G_t)
+  \label{eq:xt_delta}
+\end{equation}
+alongside Voronoi area changes, DoWhy-adjusted Marginal Tactical Value (MTV) error scores, and a beam search tactical recommender. Finally, an OpenCV and Tesseract OCR adapter aligns broadcast video clocks to tracking frames within $\pm 0.5\,\text{s}$, and a FastAPI backend serves a $60\,\text{FPS}$ Next.js and React-Konva dashboard with sub-$200\,\text{ms}$ simulation latency.
+
+\section{Objectives of the Proposed System}
+
+The proposed system is governed by six specific, measurable objectives established in the approved FYP proposal:
+
+\begin{itemize}
+  \item \textbf{OB-1 (Unified Spatial DataOps):} Standardize heterogeneous open-source tracking and event feeds (Metrica Sports, SkillCorner, and StatsBomb 360) onto a canonical $105\,\text{m} \times 68\,\text{m}$ center-origin grid at $10\,\text{Hz}$ across more than $750{,}000$ spatial frames with zero coordinate inversion errors and at least $85\%$ unit test coverage on normalization transforms.
+  \item \textbf{OB-2 (Continuous ST-GNN Threat Engine):} Construct dynamic pitch graphs $G_t = (V_t, E_t)$ and train a PyTorch Geometric ST-GNN on strictly match-level splits to predict continuous $\text{xT}$, benchmarking convergence against tabular and Markov baselines via Log Loss, Brier Skill Score (BSS), ROC-AUC, PR-AUC, and Expected Calibration Error (ECE).
+  \item \textbf{OB-3 (Counterfactual Ghosting and MTV Auditing):} Enable interactive player coordinate perturbation $\text{do}(\mathbf{p}_k \leftarrow \mathbf{p}_k')$ that recomputes Voronoi pitch control and $\Delta\text{xT}$ (\eqnref{eq:xt_delta}) within $200\,\text{ms}$, and compute confounder-adjusted Marginal Tactical Value (MTV) post-match error logs.
+  \item \textbf{OB-4 (Automated Top-3 Tactical Recommender):} Implement a constrained heuristic and beam search optimizer over defensive line shifts, pressing triggers, and role substitutions to return the top three ranked interventions yielding positive tactical gain.
+  \item \textbf{OB-5 (Broadcast-to-Tracking Synchronization):} Develop an OpenCV scoreboard detector and Tesseract OCR game-clock parser with monotonic temporal smoothing and $30\,\text{FPS}$ extrapolation fallback achieving $\pm 0.5\,\text{s}$ alignment accuracy.
+  \item \textbf{OB-6 (Full-Stack Interactive Dashboard):} Deliver a JWT-secured FastAPI backend and a Next.js 14 plus React-Konva web interface rendering twenty-two players and the ball at $\ge 60\,\text{FPS}$ with dual-pane synced video playback and exportable audit reports.
+\end{itemize}
+
+\section{Scope}
+
+Tactical-AI encompasses the complete software and machine learning pipeline required to ingest open-source football tracking and event datasets, standardize spatial coordinates and kinematic derivatives, train and evaluate spatio-temporal graph models, perform interactive counterfactual tactical simulation, synchronize broadcast video streams, and expose all analytics through a responsive web dashboard. The DataOps subsystem ingests standardized open-source Metrica Sports CSV/EPTS, SkillCorner Open Data JSONL, and StatsBomb 360 freeze-frame feeds, writing deterministic Parquet archives verified by SHA-256 checksums. The predictive and causal tier constructs possession-relative spatial graphs, benchmarks interpretable Markov and gradient-boosted baselines before training GATv2 and GRU neural models on cloud CUDA hardware, and implements single- and multi-player ghosting, MTV error detection, and heuristic beam search optimization. The presentation and serving tier comprises a FastAPI REST service with Pydantic v2 validation and JWT role-based authentication alongside a Next.js and React-Konva frontend featuring drag-and-drop simulation, Voronoi overlays, and synchronized video review. The system explicitly excludes live stadium optical camera hardware integration, real-time in-match pitchside broadcast ingestion during active fixtures, proprietary commercial club telemetry feeds, and automated multi-player skeletal pose estimation from raw uncalibrated video. All analytical models operate strictly on pre-recorded open-source datasets and user-supplied broadcast MP4 clips for post-match tactical review and academic benchmarking.
+
+\subsection{Limitations/Constraints}
+
+Several domain and operational constraints bound the design and deployment of Tactical-AI:
+
+\begin{itemize}
+  \item \textbf{LI-1 (Open-Source Data Licensing):} The platform processes strictly open-source academic datasets (Metrica, SkillCorner, and StatsBomb) and excludes proprietary or competition-restricted club feeds.
+  \item \textbf{LI-2 (Post-Match Offline Scope):} The system is architected for post-match tactical review and counterfactual simulation rather than live pitchside broadcast streaming during active matches.
+  \item \textbf{LI-3 (Hardware Split Workflow):} Local development and real-time FastAPI CPU inference run without local NVIDIA CUDA hardware, while heavy multi-epoch ST-GNN training is offloaded to cloud CUDA GPUs (Kaggle T4/P100 or Google Colab).
+  \item \textbf{LI-4 (OCR Scoreboard Dependency):} Automated broadcast synchronization assumes a visible digital match-clock scoreboard overlay in the video frame, falling back to $30\,\text{FPS}$ monotonic extrapolation during replays or occlusions.
+  \item \textbf{LI-5 (Match-Level Split Integrity):} Evaluation metrics are strictly restricted to held-out match-level partitions to eliminate temporal autocorrelation leakage across $10\,\text{Hz}$ frames.
+\end{itemize}
+
+\section{Modules}
+
+The platform is decomposed into six core engineering modules corresponding to the project work packages:
+
+\textbf{Module 1: Telemetry DataOps and Feature Engineering (\texttt{ml/data\_ops/})}\\
+FE-1: Ingest raw Metrica, SkillCorner, and StatsBomb feeds via \texttt{kloppy} with provider-specific coordinate and period alignment fixes.\\
+FE-2: Resample tracking trajectories onto an exact $10\,\text{Hz}$ timeline, apply $180^\circ$ half-time orientation normalization, and compute Savitzky--Golay velocity and acceleration vectors.\\
+FE-3: Compute four-wall mirrored bounded Voronoi pitch control areas summing to $7{,}140\,\text{m}^2$ and export SHA-256 verified Parquet v1 tables.
+
+\textbf{Module 2: Dynamic Pitch Graph Builder and ST-GNN Engine (\texttt{ml/graphs/}, \texttt{ml/models/})}\\
+FE-1: Build variable-node possession-relative PyTorch Geometric graphs $G_t = (V_t, E_t)$ with 22 node features and 11 Delaunay, $k$-NN, ball, and pressure edge attributes.\\
+FE-2: Generate unbroken-possession $10\,\text{s}$ shot horizon targets (\texttt{y\_shot\_10s}) and train interpretable Markov, HistGradientBoosting, and MLP baselines.\\
+FE-3: Pre-cache compact Compressed Sparse Row (CSR) graph shards and train the GATv2+GRU ST-GNN with automatic mixed precision (AMP) and early stopping.
+
+\textbf{Module 3: Counterfactual Ghosting and MTV Causal Auditor (\texttt{ml/counterfactual/})}\\
+FE-1: Perturb selected player $(x, y)$ coordinates, rebuild incident graph edges and Voronoi regions in memory, and compute $\Delta\text{xT}$ and $\Delta\text{m}^2$.\\
+FE-2: Evaluate kinematic reachability and DoWhy/EconML confounder controls to identify and log high-impact Marginal Tactical Value (MTV) positioning errors.
+
+\textbf{Module 4: Heuristic Tactical Recommender (\texttt{ml/counterfactual/})}\\
+FE-1: Run constrained beam search over defensive line shifts, pressing adjustments, and role substitutions.\\
+FE-2: Rank and return the top three interventions yielding positive $\Delta\text{xT}$ reduction or creation alongside target pitch coordinates.
+
+\textbf{Module 5: Broadcast Video OCR Sync Adapter (\texttt{ml/sync/})}\\
+FE-1: Sample broadcast MP4 frames via OpenCV, isolate scoreboard regions of interest (ROI), and extract \texttt{MM:SS} clocks using Tesseract OCR.\\
+FE-2: Smooth OCR readings monotonically with $30\,\text{FPS}$ fallback to map video timestamps to tracking frame indices within $\pm 0.5\,\text{s}$.
+
+\textbf{Module 6: FastAPI Inference Backend and Next.js Dashboard (\texttt{backend/}, \texttt{frontend/})}\\
+FE-1: Serve preloaded match frames, JWT role-based authentication, and sub-$200\,\text{ms}$ simulation endpoints via FastAPI and Pydantic v2.\\
+FE-2: Render a $60\,\text{FPS}$ React-Konva 2D tactical pitch with drag-and-drop ghosting, Voronoi overlays, dual-pane synced video, and exportable MTV audit reports.
+
+\section{Deliverables and Development Requirements}
+
+Upon completion, the project delivers the open-source Python ML and DataOps suite, standardized Parquet v1 ingestion scripts, trained ST-GNN checkpoints and baseline artifacts, the FastAPI REST server, the Next.js 14 tactical web application, an automated pytest and ruff quality suite, and the complete FYP thesis documentation. Software development requires Python 3.11, PyTorch ($\ge 2.5$), PyTorch Geometric ($\ge 2.6$), \texttt{kloppy} ($\ge 3.18$), SciPy, scikit-learn, FastAPI, OpenCV, Tesseract OCR, Node.js 20 LTS, Next.js 14, and React-Konva. Development hardware comprises a $16\,\text{GB}$ RAM workstation or $32\,\text{GB}$ desktop PC for CPU DataOps, testing, and web serving, paired with free cloud CUDA GPUs (Kaggle P100/T4 or Google Colab) for multi-epoch ST-GNN training.
+
+\section{Related System Analysis/Literature Review}
+
+\subsection{Literature Review}\label{sec:litreview}
+
+Foundational software engineering methodology for modular requirements elicitation, architectural modeling, and incremental verification follows Pressman and Maxim \cite{pressman2020}, Sommerville \cite{sommerville2016}, and Wiegers and Beatty \cite{wiegers2013}. Within football analytics, Singh \cite{singh2019xt} formalized Expected Threat ($\text{xT}$) as a Markov decision process over a $12 \times 8$ spatial grid, showing that passes and carries can be valued by the change in possession scoring probability between zones. However, discrete grid $\text{xT}$ ignores off-ball defenders, ball velocity, and defensive pressure corridors.
+
+To capture continuous off-ball geometry, Fern{\'a}ndez and Bornn \cite{fernandez2018pitch} introduced velocity-aware pitch control surfaces demonstrating how forward runs open valuable space even without touching the ball. Le et al.\ \cite{le2017ghosting} pioneered deep imitation learning for defensive ``ghosting,'' comparing actual defender trajectories against learned league-average counterfactual ghosts. While influential, trajectory-imitation models typically assume fixed player-slot ordering rather than permutation-equivariant relational graphs.
+
+Graph Attention Networks, specifically the dynamic attention formulation GATv2 \cite{brody2022gatv2} implemented in PyTorch Geometric \cite{fey2019pyg}, solve permutation sensitivity by computing query-key edge attention conditioned on node and edge attributes, while Gated Recurrent Units (GRUs) \cite{cho2014gru} capture short-horizon temporal buildup efficiently. Finally, Pearl's structural causal framework \cite{pearl2009causality} and the DoWhy library \cite{sharma2020dowhy} provide principled do-calculus interventions and confounder adjustment so that observed threat improvements can be separated from match state confounders such as scoreline and fatigue. Tactical-AI integrates these threads into one unified, open-source platform.
+
+\subsection{Related System Analysis}
+
+Commercial and academic football platforms address subsets of telemetry visualization or event prediction, yet none combine open-source graph neural threat simulation, interactive counterfactual dragging, causal auditing, and automated broadcast synchronization. StatsBomb IQ \cite{statsbomb2024} delivers detailed event and 360 freeze-frame metrics but remains proprietary and lacks continuous temporal tracking or interactive ghosting. Wyscout provides extensive video clipping and scouting tables without spatial graph simulation or automated clock synchronization to tracking feeds. Traditional discrete grid $\text{xT}$ calculators \cite{singh2019xt} evaluate static zones without considering defensive pressure or multi-player interactions, while commercial optical tracking dashboards such as Second Spectrum remain closed-source and inaccessible for academic extension. \tabref{tab:related} contrasts these existing systems against Tactical-AI.
+
+\begin{table}[H]
+  \centering
+  \caption{Related system analysis with proposed project solution}
+  \label{tab:related}
+  \begin{tabular}{|L{3.2cm}|L{5.2cm}|L{5.6cm}|}
+    \hline
+    \textbf{Application / Method} & \textbf{Weakness} & \textbf{Proposed Project Solution} \\ \hline
+    Discrete Grid xT \cite{singh2019xt} & Evaluates only ball-zone transitions; ignores off-ball players, kinematics, and defensive pressure. & Models all 22 players and ball via dynamic GATv2+GRU pitch graphs with 22D node and 11D edge features. \\ \hline
+    StatsBomb IQ / 360 \cite{statsbomb2024} & Proprietary commercial portal; freeze-frames lack continuous 10 Hz motion and interactive ghosting. & Open-source 10 Hz standardized Parquet pipeline with drag-and-drop counterfactual $\Delta\text{xT}$ simulation. \\ \hline
+    Wyscout Video Tagging & Manual video indexing and descriptive event clips; no spatial simulation or tracking alignment. & OpenCV + Tesseract OCR broadcast clock sync ($\pm 0.5\,\text{s}$) paired with a 60 FPS 2D tactical canvas. \\ \hline
+    Commercial Tracking Suites & Closed-source black boxes; no DoWhy causal confounder control or Top-3 beam search optimizer. & Exposes transparent MTV audit logs with DoWhy adjustment and constrained beam search Top-3 fixes. \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Tools and Technologies}
+
+Each framework and library in the Tactical-AI stack was selected to satisfy strict cross-machine portability, sub-$200\,\text{ms}$ inference latency, and high-throughput rendering requirements. \tabref{tab:tools-tech} summarizes the primary tools, their architectural roles, and the engineering rationale behind each selection.
+
+\begin{table}[H]
+  \centering
+  \caption{Tools and technologies for proposed project}
+  \label{tab:tools-tech}
+  \begin{tabular}{|L{3.5cm}|L{4.2cm}|L{6.3cm}|}
+    \hline
+    \textbf{Tool/Technology} & \textbf{Purpose} & \textbf{Rationale} \\ \hline
+    Python 3.11 \& \texttt{kloppy} & Multi-provider telemetry ingestion and normalization & Native adapters for Metrica, SkillCorner, and StatsBomb with unified coordinate transforms. \\ \hline
+    PyTorch \& PyTorch Geometric & Dynamic spatial graphs and ST-GNN training/inference & Native variable-node \texttt{GATv2Conv}, AMP CUDA training, and fast CPU inference ($26.2\,\text{ms}$). \\ \hline
+    SciPy \& scikit-learn & Bounded Voronoi tessellation and baseline xT models & Exact $7{,}140\,\text{m}^2$ spatial partitioning and fast HistGradientBoosting baselines. \\ \hline
+    DoWhy / EconML & Causal confounder adjustment for MTV auditing & Separates positioning value from scoreline, minute, and zone confounders. \\ \hline
+    FastAPI \& Pydantic v2 & Async REST inference server and strict validation & RAM lifespan preloading and sub-$200\,\text{ms}$ JSON simulation with JWT RBAC. \\ \hline
+    OpenCV \& Tesseract OCR & Broadcast scoreboard clock extraction & Lightweight computer-vision ROI cropping and \texttt{MM:SS} alignment within $\pm 0.5\,\text{s}$. \\ \hline
+    Next.js 14 \& React-Konva & Interactive 2D pitch and dual-pane dashboard & Hardware-accelerated HTML5 canvas rendering 22 players at $\ge 60\,\text{FPS}$. \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Methodology and Software Lifecycle for This Project}
+
+Tactical-AI follows an **object-oriented and modular component-based** engineering approach executed under an **Incremental Prototyping Software Development Lifecycle (SDLC)** \cite{pressman2020,sommerville2016}. Development progresses through six disciplined phases: Phase 0 repository bootstrap and dataset verification, Phase 1 DataOps standardization, Phase 2 dynamic graph construction and interpretable baseline modeling, Phase 3 cloud GPU ST-GNN training, Phase 4 counterfactual ghosting and causal auditing, and Phase 5--6 full-stack integration, OCR synchronization, and end-to-end load testing.
+
+\subsection{Rationale behind Selected Methodology}
+
+An incremental prototyping lifecycle is uniquely suited to machine learning and interactive visualization systems where data quality, model calibration, and UI latency directly constrain downstream modules. Validating coordinate normalization and match-level splits first prevents data leakage from invalidating neural training, while establishing a strong Phase 2 gradient-boosted baseline before deep ST-GNN experimentation guarantees measurable architectural progress. Each increment delivers verifiable artifacts—automated pytest coverage, reproducible metrics ledgers, and functional API contracts—enabling parallel team execution across ML engineering, backend APIs, and frontend canvas development within fixed academic milestones.
+
+\section{Project Contribution}
+
+Tactical-AI makes four original technical contributions over existing descriptive sports analytics systems. First, it establishes a fully reproducible, zero-leakage multi-provider DataOps pipeline with automated coordinate-inversion safeguards and exact $100\,\text{ms}$ resampling across over $1.35\,\text{million}$ standardized frames. Second, it formulates continuous $\text{xT}$ over possession-relative variable-node spatial graphs using $180^\circ$ rotational invariance and explicit defensive corridor clearance features rather than permutation-sensitive tables or static zones. Third, it couples interactive drag-and-drop counterfactual ghosting directly to Voronoi area recalculation, DoWhy confounder-adjusted MTV error auditing, and beam search optimization under a strict $200\,\text{ms}$ response budget. Fourth, it bridges tracking telemetry and broadcast video via a lightweight OCR clock adapter inside an open-source academic workbench.
+
+\section{Relevance to Course Modules}
+
+The architecture and execution of Tactical-AI directly synthesize core undergraduate computer science competencies across the degree curriculum:
+
+\begin{itemize}
+  \item \textbf{Software Engineering:} Requirements elicitation, UML behavioral and structural modeling, modular decoupling, and automated CI testing.
+  \item \textbf{Machine Learning and Deep Learning:} Supervised binary calibration, gradient-boosted baselines, Graph Attention Networks, GRUs, and cloud AMP training.
+  \item \textbf{Data Science and Big Data Analytics:} High-frequency $10\,\text{Hz}$ Parquet ingestion, Savitzky--Golay signal filtering, and strict leakage-free cross-validation.
+  \item \textbf{Algorithms and Computational Geometry:} Bounded Voronoi spatial tessellation, Delaunay triangulation, and constrained heuristic beam search.
+  \item \textbf{Web Engineering and Information Security:} Asynchronous RESTful APIs in FastAPI, JWT role-based authentication, and $60\,\text{FPS}$ Next.js canvas rendering.
+  \item \textbf{Computer Vision:} OpenCV region-of-interest extraction and Tesseract OCR temporal clock synchronization.
+\end{itemize}

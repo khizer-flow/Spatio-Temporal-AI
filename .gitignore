@@ -62,6 +62,10 @@ npm-debug.log*
 .env.*.local
 !.env.example
 
+# --- FYP Large Sample / Zip Archives ---
+fyp30%/*.zip
+fyp30%/FYP_30_Presentation_Sample.pptx
+
 # --- OS & IDE Noise ---
 .DS_Store
 Thumbs.db

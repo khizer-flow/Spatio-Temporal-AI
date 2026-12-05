@@ -1,0 +1,205 @@
+\chapter{Implementation}\label{ch:impl}
+
+This chapter discusses the implementation details of the project. Do not put
+source code here; document the core functionality using pseudocode where
+applicable.
+
+\begin{guide}
+You must follow a proper and consistent coding standard in your source code.
+If your project uses
+techniques from artificial intelligence, machine learning, deep learning, data
+science or cyber security, also give, wherever applicable:
+\begin{itemize}
+  \item the technique, model or algorithm applied (for example decision tree,
+        CNN, AES encryption);
+  \item the dataset used (source, size, format and preprocessing);
+  \item the training procedure and evaluation method;
+  \item the metrics achieved (accuracy, precision, recall, F1-score, confusion
+        matrix, etc.);
+  \item how the implementation meets the project objectives.
+\end{itemize}
+\end{guide}
+
+\section{Project Methodology}\label{sec:methodology}
+
+\begin{guide}
+Describe each stage of your implementation pipeline: \emph{what} was done,
+\emph{how} it was done and \emph{why} it was needed. Avoid trivial operations
+(login, logout, simple CRUD). A typical pipeline for a data-driven project is:
+\begin{enumerate}
+  \item \textbf{Data collection:} type and source of data (logs, sensors,
+        public dataset, API) and why it is needed.
+  \item \textbf{Data preprocessing:} handling of missing values and duplicates,
+        and normalisation (for example Min--Max scaling).
+  \item \textbf{Feature extraction and selection:} the features used and how
+        irrelevant ones were removed (for example correlation filtering, PCA).
+  \item \textbf{Model training:} the model(s) used, the train/test split, and
+        why the model was chosen.
+  \item \textbf{Advanced techniques (if applicable):} NLP, computer vision,
+        blockchain, etc.
+  \item \textbf{Deployment:} the final system and the platform it runs on.
+\end{enumerate}
+
+\textbf{Example (demand forecasting module of the COS):}
+\begin{enumerate}
+  \item \textbf{Data collection:} order history for two semesters was exported
+        from the order database.
+  \item \textbf{Preprocessing:} cancelled orders were removed and missing
+        quantities were filled with the item's weekly average.
+  \item \textbf{Features:} day of week, time slot, menu item, exam week (yes/no)
+        and weather were used as features.
+  \item \textbf{Model training:} a random forest regressor was trained on 80\%
+        of the data and tested on 20\%, and was compared with linear regression.
+  \item \textbf{Deployment:} the model runs every night on the server and sends
+        the predicted demand for the next day to the menu manager's dashboard.
+\end{enumerate}
+\end{guide}
+
+Describe the methodology of your project here.
+
+\section{Algorithms}\label{sec:algorithms}
+
+\begin{guide}
+Document 1--3 algorithms that represent the core logic of your system, for
+example algorithms that enforce business rules, perform optimisation or
+scheduling, or implement intelligent features (prediction, classification,
+recommendation). Each algorithm must state its input and output and give its
+pseudocode steps, as in \algoref{alg:discount}, \algoref{alg:slot} and
+\algoref{alg:sentiment}. Use pseudocode, not real program code.
+\end{guide}
+
+\begin{algorithm}[H]
+  \caption{Order discount calculation (business rule)}
+  \label{alg:discount}
+  \begin{algorithmic}[1]
+    \Require order amount $A$
+    \Ensure final price $P$
+    \If{$A \geq 5000$}
+      \State $d \gets 0.20$
+    \ElsIf{$A \geq 2000$}
+      \State $d \gets 0.10$
+    \Else
+      \State $d \gets 0$
+    \EndIf
+    \State $P \gets A - A \times d$
+    \State \Return $P$
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+  \caption{Pickup slot allocation (scheduling)}
+  \label{alg:slot}
+  \begin{algorithmic}[1]
+    \Require preferred slot $s$, list of slots $S$, kitchen capacity $c$ per slot
+    \Ensure confirmed slot, or ``No slot available''
+    \For{each slot $t$ in $S$ starting from $s$}
+      \If{$\textsc{OrdersIn}(t) < c$}
+        \State \textsc{Reserve}($t$)
+        \State \Return $t$
+      \EndIf
+    \EndFor
+    \State \Return ``No slot available''
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+  \caption{Meal review sentiment prediction (AI/data science)}
+  \label{alg:sentiment}
+  \begin{algorithmic}[1]
+    \Require trained model $M$, review text $x$
+    \Ensure sentiment label (Positive or Negative)
+    \State $x' \gets \textsc{Preprocess}(x)$ \Comment{lower-case, remove stop words}
+    \State $f \gets \textsc{Vectorize}(x')$
+    \State $p \gets M.\textsc{Predict}(f)$
+    \If{$p \geq 0.5$}
+      \State \Return Positive
+    \Else
+      \State \Return Negative
+    \EndIf
+  \end{algorithmic}
+\end{algorithm}
+
+\section{Training Results and Model Evaluation}\label{sec:training}
+
+\begin{guide}
+This section is \textbf{mandatory for AI/ML/data science projects}. Describe:
+\begin{itemize}
+  \item the dataset used (name, source, preprocessing);
+  \item the training setup (platform, GPU/CPU, batch size, epochs);
+  \item the performance metrics achieved, in a table;
+  \item graphs of loss and accuracy, the confusion matrix and the ROC curve
+        (if applicable), each as a numbered figure.
+\end{itemize}
+\end{guide}
+
+Write the training results and model evaluation here (if applicable).
+
+\section{Security Techniques}\label{sec:security}
+
+\begin{guide}
+Write this section if applicable. Describe the techniques used for
+authentication (for example JWT, OAuth), encryption (for example AES, RSA) and
+attack prevention (for example input validation against XSS and SQL injection).
+If you use a model for intrusion or anomaly detection, present its results.
+\end{guide}
+
+Write the security techniques used in your project here (if applicable).
+
+\section{External APIs/SDKs}\label{sec:apis}
+
+\begin{guide}
+Describe the third-party APIs and SDKs used in the project, as in
+\tabref{tab:apis}. Give the version of each API and the endpoint, function or
+class in which it is used.
+\end{guide}
+
+\begin{table}[H]
+  \centering
+  \caption{Details of APIs used in the project}
+  \label{tab:apis}
+  \begin{tabular}{|L{2.8cm}|L{3.4cm}|L{3.4cm}|L{4.2cm}|}
+    \hline
+    \textbf{Name and version of API} & \textbf{Description of API} & \textbf{Purpose of usage}
+      & \textbf{Endpoint, function or class where used} \\ \hline
+    Stripe API (2024-06-20) & Online card payment & Sandbox payment of orders & \textit{payment\-Intents.create()} in \textit{Payment\-Service} \\ \hline
+    Cloudinary Upload API & Image and video management & Uploading menu item images & \textit{upload()} in \textit{Menu\-Controller} \\ \hline
+    & & & \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{User Interface}\label{sec:ui}
+
+\begin{guide}
+Present the user interface of each sub-system (for example mobile app, web app,
+admin panel) as numbered figures, and describe each screen in text. Use a
+suitable image size: for a mobile app, place two to four screens on one page,
+side by side, as in \figref{fig:ui-login} and \figref{fig:ui-home}.
+\end{guide}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.45\textwidth}\centering
+    \includegraphics[width=0.75\textwidth,height=6cm,keepaspectratio]{sample-figure}
+    \caption{Login screen}\label{fig:ui-login}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.45\textwidth}\centering
+    \includegraphics[width=0.75\textwidth,height=6cm,keepaspectratio]{sample-figure}
+    \caption{Home screen}\label{fig:ui-home}
+  \end{minipage}
+\end{figure}
+
+Describe each screen of your system here.
+
+\section{Deployment}\label{sec:deployment}
+
+\begin{guide}
+Specify the environment used to host and test the application (for example
+Firebase, AWS, Azure, a VPS or a university server): the hosting and server
+configuration, the back-end frameworks and the software stack, with versions.
+Show the physical deployment with a UML \textbf{deployment diagram}: the
+devices and servers (nodes), the software deployed on each (artifacts) and the
+communication protocols between them. An example is given in Part~B of the
+\guidebook.
+\end{guide}
+
+Write the deployment details of your project here.

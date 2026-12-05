@@ -1,0 +1,134 @@
+\chapter{Testing and Evaluation}\label{ch:testing}
+
+This chapter presents the testing carried out to ensure that the system works
+as intended and meets the requirements stated in \chapref{ch:req}.
+
+\begin{guide}
+Students must test the system both manually and with automated tools. Every
+test case table must have a number and a caption, and must be called in the
+text. Record the \emph{actual} result of every test honestly; a test that fails
+must be shown as ``Fail'', with the defect fixed and the test repeated.
+\end{guide}
+
+\section{Manual Testing}\label{sec:manualtesting}
+
+This section presents the manual testing carried out on the system.
+
+\subsection{System Testing}
+
+Once the system has been successfully developed, it has to be tested to ensure
+that it works as intended and meets the requirements stated earlier. System
+testing also helps in finding errors that may be hidden from the user. The
+types of testing performed are unit testing, functional testing, business rules
+testing and integration testing. Testing must be completed before the system is
+deployed for users.
+
+\subsection{Unit Testing}
+
+\begin{guide}
+Unit testing checks the smallest testable parts of the software (functions,
+methods or classes) in isolation, to make sure each one works correctly on its
+own. Software Engineering students should show automated unit tests (for
+example with JUnit or PyTest). Students of other programmes (CS, AI, cyber
+security, data science) may show simpler unit tests in which a function or
+algorithm is run with inputs and its output is compared with the expected
+result.
+\end{guide}
+
+\textbf{Unit Testing 1:} \texttt{validateEmail()} function, as shown in \tabref{tab:ut1}.\\
+\textbf{Testing Objective:} To ensure the e-mail validation function accepts
+valid addresses and rejects invalid ones.
+
+\begin{testtable}{Unit test cases of validateEmail()}{tab:ut1}
+  1. & Call \textit{validate\-Email()} with a valid e-mail & ``abc@\allowbreak gmail.com''
+     & Returns True & Returns True & Pass \\ \hline
+  2. & Call \textit{validate\-Email()} with a missing ``@'' & ``abc.\allowbreak gmail.com''
+     & Returns False & Returns False & Pass \\ \hline
+  3. & Call \textit{validate\-Email()} with an empty string & ``''
+     & Returns False & Returns False & Pass \\ \hline
+\end{testtable}
+
+\subsection{Functional Testing}
+
+\begin{guide}
+Functional testing checks that each feature works correctly from the user's
+point of view, through the user interface or the API, and meets its functional
+requirement. Unlike unit testing, it treats the system as a whole and does not
+look at the internal code.
+\end{guide}
+
+\textbf{Functional Testing 1:} Login with different roles, as shown in \tabref{tab:ft1}.\\
+\textbf{Testing Objective:} To ensure that each role is taken to its own
+dashboard with the correct navigation bar.
+
+\begin{testtable}{Functional test cases of login with different roles}{tab:ft1}
+  1. & Login as a patron & Username: P001 Password: 1234
+     & Patron home page with the patron navigation bar is loaded
+     & Patron home page is loaded & Pass \\ \hline
+  2. & Login as the menu manager & Username: M001 Password: 1234
+     & Menu manager dashboard with the manager navigation bar is loaded
+     & ``Invalid credentials'' error is shown & Fail \\ \hline
+\end{testtable}
+
+\subsection{Business Rules Testing}\label{sec:brtesting}
+
+\begin{guide}
+Business rules (written with the functional requirements in
+\secref{sec:fr}) are tested using the \textbf{decision table} technique. A
+decision table lists the conditions (inputs) and the actions (outputs) in a
+table; each column is one rule, and each rule becomes one test case. It is a
+precise and compact way to test complicated logic. To build one:
+\begin{enumerate}
+  \item list the conditions of the rule and their values (for example Yes/No);
+  \item list the actions the system can take;
+  \item enter every combination of condition values as a rule (column);
+  \item mark the action(s) for each rule with an X;
+  \item merge rules that give the same action regardless of a condition
+        (write ``--'' for that condition);
+  \item write at least one test case for each remaining rule.
+\end{enumerate}
+\end{guide}
+
+Present the decision tables and the business rule test cases of your system here.
+
+\subsection{Integration Testing}
+
+\begin{guide}
+Integration testing checks that different modules work correctly together. It
+focuses on the interfaces and the data flow between modules, especially modules
+developed by different team members. Design at least one or two integration
+scenarios that show how your modules interact and exchange data.
+\end{guide}
+
+\textbf{Integration Testing 1:} Placing an order, as shown in \tabref{tab:it}.\\
+\textbf{Testing Objective:} To ensure that the Order, Payment and Inventory
+modules exchange data correctly.
+
+\begin{testtable}{Integration test cases of placing an order}{tab:it}
+  1. & Place an order (Order $\rightarrow$ Payment) & Cart: 2 items, card in sandbox mode
+     & Payment is confirmed and the order is saved with status ``Placed''
+     & Order saved with status ``Placed'' & Pass \\ \hline
+  2. & Stock update (Order $\rightarrow$ Inventory) & Item stock before order: 10
+     & Stock of the item becomes 8 & Stock becomes 8 & Pass \\ \hline
+\end{testtable}
+
+\section{Automated Testing}
+
+This section presents the automated testing carried out on the system.
+
+\subsection{Tools Used}
+
+\tabref{tab:tools} shows the tools used for automated testing.
+
+\begin{table}[H]
+  \centering
+  \caption{Tools used}
+  \label{tab:tools}
+  \begin{tabular}{|L{2.6cm}|L{4cm}|L{4.2cm}|L{2.6cm}|}
+    \hline
+    \textbf{Tool Name} & \textbf{Tool Description}
+      & \textbf{Applied on [related test cases / FR / NFR]} & \textbf{Results} \\ \hline
+    & & & \\ \hline
+    & & & \\ \hline
+  \end{tabular}
+\end{table}

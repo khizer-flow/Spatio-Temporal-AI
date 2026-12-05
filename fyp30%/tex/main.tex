@@ -1,0 +1,40 @@
+\documentclass{styles/comsats-fyp}
+\input{styles/preamble}
+\input{metadata/metadata}
+\begin{document}
+
+% ==========================================
+% FRONT MATTER
+% ==========================================
+\input{sections/frontmatter}
+
+% ==========================================
+% MAIN CONTENT (Arabic page numbers start here)
+% ==========================================
+\mainmatter
+
+\input{sections/chapter1}   % Introduction and Problem Definition
+\input{sections/chapter2}   % Requirement Analysis
+\input{sections/chapter3}   % Design and Architecture
+% Uncomment for 60%/100% submission:
+% \input{sections/chapter4}   % Implementation
+% \input{sections/chapter5}   % Testing and Evaluation
+% \input{sections/chapter6}   % Conclusion and Future Work
+\input{sections/chapter7}   % References
+% \input{sections/chapter8}   % Plagiarism Report
+
+% ==========================================
+% APPENDICES (optional)
+% Worked examples are in the separate FYP Report Guidelines document.
+% To add your own appendix (e.g. user manual, survey forms), create
+% sections/appendixA.tex starting with \chapter{Title} and remove the % below.
+% ==========================================
+% \appendix
+% \input{sections/appendixA}
+
+% ==========================================
+% FORMATTING CHECKLIST (must be the last page)
+% ==========================================
+\thesischecklist
+
+\end{document}

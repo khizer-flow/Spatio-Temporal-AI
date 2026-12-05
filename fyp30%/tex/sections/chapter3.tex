@@ -1,0 +1,128 @@
+\chapter{Design and Architecture}\label{ch:design}
+
+This chapter presents the Software Design Description (SDD) for Tactical-AI. Following Pressman's structural and behavioral design order \cite{pressman2020}, it defines the conceptual four-tier architecture, internal layered architecture style and UML package organization, class-based and data-model representations, functional activity workflows, and detailed behavioral sequence and state machine models.
+
+\section{System Architecture}\label{sec:arch}
+
+Tactical-AI employs a decoupled four-tier architecture separating offline data engineering, deep learning and causal simulation, asynchronous API serving, and client-side $60\,\text{FPS}$ visualization. \figref{fig:sysarch} illustrates the conceptual components, data flow protocols, and security boundaries spanning the platform.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_system_arch.jpg}
+  \caption{Tactical-AI four-tier conceptual system architecture showing DataOps, ST-GNN and causal inference, FastAPI with OCR sync, and the Next.js client.}
+  \label{fig:sysarch}
+\end{figure}
+
+In Tier 1 (\texttt{ml/data\_ops/}), heterogeneous Metrica, SkillCorner, and StatsBomb feeds are ingested via \texttt{kloppy} \cite{kloppy2024}, normalized onto a $105\,\text{m} \times 68\,\text{m}$ center-origin grid at $10\,\text{Hz}$, enriched with Savitzky--Golay kinematics and bounded Voronoi areas, and persisted as SHA-256 verified Parquet v1 shards. Tier 2 (\texttt{ml/graphs/}, \texttt{ml/models/}, \texttt{ml/counterfactual/}) constructs possession-relative spatial graphs $G_t = (V_t, E_t)$, trains the GATv2+GRU ST-GNN \cite{brody2022gatv2,cho2014gru} on cloud CUDA GPUs, and executes counterfactual ghosting, DoWhy MTV auditing \cite{sharma2020dowhy}, and beam search optimization. Tier 3 (\texttt{backend/app/}, \texttt{ml/sync/}) hosts a FastAPI server that preloads match tensors and model weights into RAM at startup and invokes the OpenCV/Tesseract OCR broadcast adapter. Tier 4 (\texttt{frontend/}) delivers a Next.js 14 and React-Konva web application communicating over JWT-authenticated JSON REST endpoints. \tabref{tab:archtech} summarizes each architectural component, technology stack, and security mechanism.
+
+\begin{table}[H]
+  \centering
+  \caption{Technologies, components, and security mechanisms used in the system architecture}
+  \label{tab:archtech}
+  \small
+  \begin{tabular}{|L{2.5cm}|L{3.8cm}|L{3.3cm}|L{3.8cm}|}
+    \hline
+    \textbf{Component} & \textbf{Description} & \textbf{Technology Used} & \textbf{Security Mechanism} \\ \hline
+    DataOps Engine & Multi-provider ingestion, $10\,\text{Hz}$ resampling, kinematics, Voronoi & Python 3.11, \texttt{kloppy}, SciPy, PyArrow & SHA-256 checksum manifests; strict open-source allowlist \\ \hline
+    ST-GNN \& Causal Core & Pitch graph builder, GATv2+GRU xT, ghosting, MTV, beam search & PyTorch, PyG, DoWhy / EconML & Portable \texttt{weights\_only=True} loading; match-level splits \\ \hline
+    Backend API & Lifespan RAM cache, simulation, optimization, and audit endpoints & FastAPI, Uvicorn, Pydantic v2 & Stateless Bearer JWT auth, RBAC, strict schema validation \\ \hline
+    Broadcast Sync & Scoreboard ROI detection and \texttt{MM:SS} clock extraction & OpenCV, Tesseract OCR & Local in-memory frame processing; bounded input validation \\ \hline
+    Client Dashboard & $60\,\text{FPS}$ 2D pitch, drag-and-drop ghosting, HUD, synced video & Next.js 14, TailwindCSS, React-Konva & HTTPS transport, client-side coordinate clamping, JWT tokens \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Architecture Style/Pattern}\label{sec:archstyle}
+
+Internally, Tactical-AI adopts a **Layered Client--Server Architecture combined with an Offline Batch Pipeline** \cite{sommerville2016}. The runtime serving stack separates concerns across four strict vertical layers (\figref{fig:layered_arch}): Presentation (Next.js and React-Konva), Application and API Gateway (FastAPI routers and JWT middleware), Domain and ML Inference (graph builder, Voronoi engine, ST-GNN, counterfactual simulator, and OCR sync), and Persistence (Parquet v1 stores, serialized checkpoints, and audit logs).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{fig_layered_arch.jpg}
+  \caption{Internal four-layer client--server and ML inference architecture mapping runtime responsibilities.}
+  \label{fig:layered_arch}
+\end{figure}
+
+This layered style directly satisfies the system's latency and maintainability attributes. By isolating domain ML code inside pure-Python modules free of HTTP dependencies, the exact same graph builder and Voronoi kernels run identically during offline Kaggle GPU shard caching, pytest verification, and in-process FastAPI serving, avoiding serialization overhead and preserving the sub-$200\,\text{ms}$ response budget.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth]{fig_package_diagram.jpg}
+  \caption{UML package dependency diagram across frontend, backend, and ML subsystems.}
+  \label{fig:package_diagram}
+\end{figure}
+
+As depicted in the UML package diagram (\figref{fig:package_diagram}), dependencies flow strictly downward without cyclic imports: \texttt{frontend} communicates exclusively with \texttt{backend.app} over HTTP/JSON; \texttt{backend.app} delegates to \texttt{ml.counterfactual}, \texttt{ml.models}, and \texttt{ml.sync}; and all deep learning packages depend cleanly on \texttt{ml.graphs}, \texttt{ml.data\_ops}, \texttt{ml.evaluation}, and \texttt{ml.common}.
+
+\section{Data Representation [Diagram + Description]}\label{sec:datarep}
+
+The information domain of Tactical-AI transforms raw tracking streams into structured in-memory tensors, variable-node graph objects, and normalized Parquet/audit tables. \figref{fig:class_diagram} presents the UML class diagram governing the core simulation and tactical inference domain.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_class_diagram.jpg}
+  \caption{UML class diagram of core tracking store, graph builder, ST-GNN, counterfactual ghosting, MTV auditing, and beam search classes.}
+  \label{fig:class_diagram}
+\end{figure}
+
+In \figref{fig:class_diagram}, \texttt{MatchFrameStore} loads contiguous tracking arrays from Parquet v1 and exposes $O(1)$ frame slicing and unbroken period-bounded temporal windows. \texttt{PitchGraphBuilder} converts each frame into a possession-relative PyTorch Geometric \texttt{Data} graph ($22$-dimensional node features, $11$-dimensional edge features) evaluated by \texttt{SpatioTemporalGNN} (which embeds each frame via \texttt{SpatialFrameEncoder} before aggregating temporal momentum via \texttt{nn.GRU}). \texttt{CounterfactualSimulator} invokes \texttt{PitchGraphBuilder} and \texttt{SpatioTemporalGNN} on perturbed player coordinates, serving as the core evaluator for both \texttt{MTVAuditor} and \texttt{TacticalRecommender}.
+
+Because Tactical-AI stores high-frequency telemetry in columnar Apache Parquet files alongside relational audit and user metadata, \figref{fig:data_model} documents the logical data entities, primary keys (PK), foreign keys (FK), and $1:N$ cardinalities in crow's-foot notation, followed by the formal data dictionary in \tabref{tab:datadict}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_data_model.jpg}
+  \caption{Logical data model diagram covering match metadata, 10 Hz tracking frames, event logs, RBAC users, and MTV audit records.}
+  \label{fig:data_model}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Data dictionary for core Tactical-AI entities and standardized tracking fields}
+  \label{tab:datadict}
+  \small
+  \begin{tabular}{|L{3.1cm}|L{2.4cm}|L{3.0cm}|L{5.3cm}|}
+    \hline
+    \textbf{Entity / Field} & \textbf{Data Type} & \textbf{Domain / Constraint} & \textbf{Description} \\ \hline
+    \texttt{match\_id} & \texttt{string} & Non-null PK & Unique match identifier across Metrica and SkillCorner feeds. \\ \hline
+    \texttt{frame\_idx} & \texttt{int32} & $\ge 0$, $10\,\text{Hz}$ grid & Exact $100\,\text{ms}$ monotonic frame index within a match. \\ \hline
+    \texttt{x\_m}, \texttt{y\_m} & \texttt{float32} & $[-52.5, 52.5] \times [-34, 34]$ & Standardized center-origin pitch coordinates in meters. \\ \hline
+    \texttt{vx\_mps}, \texttt{vy\_mps} & \texttt{float32} & $\|\mathbf{v}\|_2 \le 12.0\,\text{m/s}$ & Savitzky--Golay smoothed player/ball velocity components. \\ \hline
+    \texttt{voronoi\_m2} & \texttt{float32} & $\sum_i A_i = 7{,}140\,\text{m}^2$ & Bounded per-player pitch control area on the $105 \times 68\,\text{m}$ field. \\ \hline
+    \texttt{mtv\_score} & \texttt{float32} & $\mathbb{R}$ & Confounder-adjusted Marginal Tactical Value loss for player $k$. \\ \hline
+  \end{tabular}
+\end{table}
+
+\section{Process Flow/Representation}\label{sec:process}
+
+Following an object-oriented design methodology, core operational workflows are modeled using UML activity diagrams \cite{pressman2020}. \figref{fig:activity_workflows} details both (a) the end-to-end telemetry standardization and ST-GNN inference pipeline and (b) the interactive counterfactual ghosting and Top-3 beam search optimization loop.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_activity_workflows.jpg}
+  \caption{UML activity diagrams for (a) DataOps standardization and ST-GNN xT inference, and (b) manual ghosting versus automated Top-3 beam search.}
+  \label{fig:activity_workflows}
+\end{figure}
+
+In workflow (a), raw provider feeds undergo \texttt{kloppy} normalization, Period 2 $180^\circ$ rotation, Savitzky--Golay kinematic filtering, and bounded Voronoi partitioning; frames failing \texttt{alive} or pitch-boundary validation are skipped, while valid frames are rotated into possession-relative $+x$ graphs $G_t$ and scored by the $T=10$ ST-GNN. In workflow (b), user requests branch into either direct coordinate ghosting ($\text{do}(\mathbf{p}_k \leftarrow \mathbf{p}_k')$) or automated beam search permutations, merge at a synchronization bar to recompute Voronoi areas and $G_t'$ in memory, and return $\Delta\text{xT}$ and $\Delta\text{m}^2$ to the tactical HUD.
+
+\section{Design Models [along with descriptions]}\label{sec:designmodels}
+
+To bridge analysis requirements and code implementation, detailed behavioral interactions are specified using a design-level sequence diagram and a session state machine diagram.
+
+\figref{fig:design_seq} traces the exact internal method invocations and latency budget for \texttt{POST /api/v1/counterfactual/simulate}. Upon receiving a player drag payload from \texttt{:PitchCanvasUI}, \texttt{:FastAPIRouter} validates the JWT claims via \texttt{:AuthJWT} and invokes \texttt{:GhostingService}. The service delegates in-memory Voronoi recalculation to \texttt{:VoronoiEngine} ($\approx 1.5\,\text{ms}$) and graph reconstruction to \texttt{:GraphBuilder} ($\approx 1.3\,\text{ms}$) before querying \texttt{:STGNNModel} ($\approx 26.2\,\text{ms}$ on CPU) and returning the complete simulation JSON well under $200\,\text{ms}$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_design_seq_ghosting.jpg}
+  \caption{Design-level sequence diagram for counterfactual player ghosting simulation illustrating sub-40 ms CPU end-to-end execution.}
+  \label{fig:design_seq}
+\end{figure}
+
+Finally, \figref{fig:state_machine} models the lifecycle states of a user's match analysis and counterfactual simulation session. Transitioning from \texttt{Authenticating} (guarded by valid JWT credentials) through \texttt{LoadingMatch} and \texttt{PlayingTimeline}, the session handles concurrent transitions into \texttt{SyncingBroadcast} (OpenCV/OCR alignment), \texttt{GhostingPerturbed} and \texttt{SimulatingDeltaXT} (interactive player dragging), and \texttt{ReviewingTop3AndMTV} (examining beam search recommendations and jumping directly to audited error frames) prior to report export or session termination.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{fig_state_machine.jpg}
+  \caption{UML state machine diagram governing the match analysis, broadcast synchronization, and counterfactual ghosting lifecycle.}
+  \label{fig:state_machine}
+\end{figure}

@@ -11,6 +11,7 @@
 | `EXP-000` | 2026-12-03 | `02ecb62` | CPU (`verify_env.py`) | N/A | Raw Dataset Ingestion Audit | `1,416,782` 10 Hz equiv. (`1,674,737` native) | Metrica (3) + SkillCorner (20/20) + StatsBomb 360 (5) |
 | `EXP-001` | 2026-12-04 | `1aa01ff+P2fix` | CPU (`export.py --workers 4`) | `split_v1` (`15/4/4`) | Phase 1 DataOps Standardization (`v1`, `config_hash=6afac4961dc8f068`, `manifest_hash=971c323c449d60cd`) | `1,352,639` 10 Hz frames (`726,148` alive), `23/23` dir agree, `<=0.513 m` overall & `<=0.557 m` per-period align, `91.8%` `ml/data_ops` cov | Fixed Metrica CSV P2 cumulative timestamp offset (`Sample_Game_1` P2 `53.82->0.480 m`, `Sample_Game_2` P2 `28.78->0.459 m`, `0` missing P2 possession frames) |
 | `EXP-002` | 2026-12-05 | `73560f2+2BC` | CPU (`baseline_xt.py`, seed `42`) | `split_v1` (`15/4/4`) | Phase 2 Baseline xT Ladder (`Constant`, `Markov 12x8 Raw/Platt`, `HGB`, `MLP` on `y_shot_10s`) | **Test:** `HGB` Brier `0.03424`, BSS `+0.0721`, LogLoss `0.13457`, ROC-AUC `0.83015`, PR-AUC `0.15642`, ECE `0.00530` (`Val` ROC-AUC `0.84360`, PR-AUC `0.19461`, BSS `+0.0954`) | Tuned strictly on `val` (`131,119` frames), ONE locked `test` pass (`133,357` frames); `24` possession-relative features (`train_stride=5` fit on `92,346` rows) |
+| `EXP-003` | 2026-12-05 | `50f8729` | Kaggle `GPU T4 x2` (CUDA AMP, seed `42`) | `split_v1` (`15/4/4`) | Phase 3 `SpatialGNN` (`T=1`, `gatv2`, `59k` params) & `SpatioTemporalGNN` (`T=10, gap=2`, `gatv2+GRU`, `91k` params) | **Val (`best_ep=4`):** `SpatialGNN` Brier `0.03360`, BSS `+0.1111`, LogLoss `0.12986`, ROC-AUC `0.86162`, PR-AUC `0.22791`, ECE `0.00589`; `ST-GNN` Brier `0.03412`, BSS `+0.0973`, LogLoss `0.13119`, ROC-AUC `0.85602`, PR-AUC `0.20887`, ECE `0.00552` | Both GNNs beat Phase 2 `HGB` on `val` (`131,119` frames) with monotonic zone xT; `test` split remains strictly locked (`--eval-test` OFF); checkpoints saved locally under `data/artifacts/stgnn/` |
 
 ---
 
@@ -144,8 +145,9 @@ Audited via `python -m ml.graphs.targets` (`split_v1.json`, `config_hash=6afac49
 | `EXP-002` | `12x8` Markov xT (Train-Platt Calibrated) | `test` *(locked)* | CPU | `0.03572` | `+0.0319` | `0.14522` | `0.78322` | `0.11811` | `0.06653` | `0.00952` | PASS |
 | `EXP-002` | Tabular Spatial + Voronoi `MLP` (`128,64`) | `test` *(locked)* | CPU | `0.03507` | `+0.0497` | `0.13716` | `0.82734` | `0.14747` | `0.06635` | `0.00868` | PASS |
 | `EXP-002` | Tabular Spatial + Voronoi `HGB` (`depth=4`) | `test` *(locked)* | CPU | **`0.03424`** | **`+0.0721`** | **`0.13457`** | **`0.83015`** | **`0.15642`** | **`0.06470`** | **`0.00530`** | PASS |
-| — | PyG Spatial GNN (`T=1`) | `TBD (Phase 3)` | CUDA | — | — | — | — | — | — | — | — |
-| — | PyG ST-GNN (`T=20..50`) | `TBD (Phase 3)` | CUDA | — | — | — | — | — | — | — | — |
+| `EXP-003` | PyG `SpatialGNN` (`T=1`, `gatv2`, `59k`, `ep=4`) | `val` (`4`) | CUDA (`T4 x2`) | **`0.03360`** | **`+0.1111`** | **`0.12986`** | **`0.86162`** | **`0.22791`** | `0.06416` | `0.00589` | PASS |
+| `EXP-003` | PyG `SpatioTemporalGNN` (`T=10, gap=2`, `91k`, `ep=4`) | `val` (`4`) | CUDA (`T4 x2`) | `0.03412` | `+0.0973` | `0.13119` | `0.85602` | `0.20887` | `0.07112` | **`0.00552`** | PASS |
+| — | PyG `SpatialGNN` & `SpatioTemporalGNN` | `test` *(locked)* | Pending ONE locked eval | — | — | — | — | — | — | — | — |
 
 ### 2.2 Per-Vendor Breakdown (`SkillCorner` vs. `Metrica`) & Spatial Monotonicity (`EXP-002`)
 
@@ -162,6 +164,18 @@ Audited via `python -m ml.graphs.targets` (`split_v1.json`, `config_hash=6afac49
   * Middle Third (`61,750` frames): empirical `0.02290` vs. `hgb` `0.01921` (`markov_cal` `0.02501`)
   * Attacking Third (`32,361` frames): empirical `0.10661` vs. `hgb` `0.10117` (`markov_cal` `0.08203`)
   * Opponent Penalty Box (`6,592` frames): empirical `0.15049` vs. `hgb` `0.15874` (`markov_cal` `0.17889`)
+
+### 2.3 Phase 3 Kaggle GPU `val` Breakdown & Spatial Monotonicity (`EXP-003`)
+
+* **`val` Per-Vendor (`best_epoch=4` restored via early stopping on `val` Log Loss, `patience=5`, `epochs_run=9`):**
+  * `SpatialGNN (T=1)`: Metrica Brier `0.04055` (BSS `+0.1323`, LogLoss `0.15066`, ROC-AUC `0.86816`, PR-AUC `0.31530`, ECE `0.01349`); SkillCorner Brier `0.03140` (BSS `+0.1021`, LogLoss `0.12326`, ROC-AUC `0.85740`, PR-AUC `0.19280`, ECE `0.00527`).
+  * `SpatioTemporalGNN (T=10, gap=2)`: Metrica Brier `0.04173` (BSS `+0.1071`, LogLoss `0.15397`, ROC-AUC `0.85814`, PR-AUC `0.27241`, ECE `0.00909`); SkillCorner Brier `0.03171` (BSS `+0.0931`, LogLoss `0.12396`, ROC-AUC `0.85330`, PR-AUC `0.17788`, ECE `0.00503`).
+* **`val` Spatial Monotonicity (`SpatialGNN` / `SpatioTemporalGNN` vs. Empirical `y_shot_10s`):**
+  * Defensive Third (`39,753` frames): empirical `0.00465` vs. `SpatialGNN` `0.00328` / `ST-GNN` `0.00589`
+  * Middle Third (`61,030` frames): empirical `0.02617` vs. `SpatialGNN` `0.02081` / `ST-GNN` `0.02870`
+  * Attacking Third (`30,336` frames): empirical `0.11129` vs. `SpatialGNN` `0.10987` / `ST-GNN` `0.12362`
+  * Opponent Penalty Box (`5,441` frames): empirical `0.18416` vs. `SpatialGNN` `0.15257` / `ST-GNN` `0.16101`
+* **Key Diagnostic Observation:** Both GNN models decisively beat Phase 2 `HGB` on `val` (`SpatialGNN` leads with `+0.0180` ROC-AUC, `+0.0333` PR-AUC, `+0.0157` BSS, `-0.00339` Log Loss). Both reached best `val` Log Loss at epoch `4` before overfitting past epoch `5` (stronger on `T=10` GRU due to higher capacity on 15 training matches), indicating that stronger regularization (weight decay / GRU dropout) or evaluating both checkpoints on the locked `test` split is the clear next step.
 
 ---
 
@@ -188,7 +202,8 @@ Audited via `python -m ml.graphs.targets` (`split_v1.json`, `config_hash=6afac49
 
 | Benchmark | Hardware Profile | Runtime Format | Batch / Load | p50 Latency | p95 Latency | Target | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| ST-GNN Single Counterfactual | Colab/Kaggle CUDA | `.pt` (`state_dict`) | 1 query | — | — | `<= 200 ms` | Pending |
+| `SpatialGNN (T=1)` Single Query | Local CPU (`weights_only=True`) | `.pt` (`state_dict`, `best_spatial.pt`) | 1 query (23 nodes) | `2.86 ms` | `3.45 ms` | `<= 200 ms` | **PASS** |
+| `SpatioTemporalGNN (T=10)` Single Query | Local CPU (`weights_only=True`) | `.pt` (`state_dict`, `best_stgnn.pt`) | 1 query (`T=10`, 23 nodes) | `28.33 ms` | `38.85 ms` | `<= 200 ms` | **PASS** |
 | ST-GNN Single Counterfactual | Desktop CPU (`i7-10700K`) | `torch.export` (`.pt2`) / ONNX | 1 query | — | — | `<= 200 ms` | Pending |
 | ST-GNN Single Counterfactual | Laptop CPU | `torch.export` (`.pt2`) / ONNX | 1 query | — | — | `<= 200 ms` | Pending |
 | ST-GNN Single Counterfactual | AMD DirectML *(experimental)* | `.pt` (`state_dict`) | 1 query | — | — | `<= 200 ms` | Pending |

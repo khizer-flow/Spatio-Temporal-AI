@@ -1,0 +1,127 @@
+%% =====================================================================
+%%  FRONT MATTER -- title pages, declaration, approval, executive summary,
+%%  abstract, acknowledgement, abbreviations, table of contents and lists.
+%%  Edit the text of each page below; the lists are generated automatically.
+%% =====================================================================
+\maketitle
+\frontmatter
+
+%% ---------------- Declaration ----------------
+\frontpage{Declaration}
+
+We hereby declare that this software, neither whole nor as a part has been
+copied out from any source. It is further declared that we have developed this
+software and accompanied report entirely on the basis of our personal efforts.
+If any part of this project is proved to be copied out from any source or found
+to be reproduction of some other, we will stand by the consequences. No portion
+of the work presented has been submitted of any application for any other
+degree or qualification of this or any other university or institute of
+learning.
+
+\vspace{1cm}
+\studentsignatures
+
+%% ---------------- Certificate of Approval ----------------
+\frontpage{Certificate of Approval}
+
+It is to certify that the final year project of \thedegreeshort{}
+``\theprojecttitle'' was developed by \studentnames{} under the supervision of
+``\MakeUppercase{\thesupervisor}''%
+\ifdefempty{\thecosupervisor}{}{ and co-supervisor ``\MakeUppercase{\thecosupervisor}''}
+and that in their opinion; it is fully adequate, in scope and quality for the
+degree of \thedegree.
+
+\vspace{2cm}
+\begin{center}
+\rule{6cm}{0.4pt}\\ \textbf{Supervisor}\\[2.2cm]
+\rule{6cm}{0.4pt}\\ \textbf{External Examiner}\\[2.2cm]
+\rule{6cm}{0.4pt}\\ \textbf{Head of Department}\\ \textbf{(Department of Computer Science)}
+\end{center}
+
+%% ---------------- Executive Summary ----------------
+\frontpage{Executive Summary}
+
+Modern professional football clubs generate high-frequency optical tracking feeds alongside discrete match event logs, yet post-match tactical review remains largely manual, descriptive, and retrospective. Coaches and analysts routinely spend hours scrubbing broadcast footage without an objective spatial simulation engine to test how alternative player positioning or tactical shapes might have prevented a conceded chance or created higher attacking threat.
+
+Existing football analytics platforms suffer from three structural shortcomings. First, event-based expected goal and discrete grid expected threat models evaluate only the ball carrier and ignore the off-ball geometry, velocity vectors, and space control of the remaining twenty-one players. Second, high-end commercial video-tracking platforms operate as closed-source black boxes that provide descriptive dashboards rather than interactive counterfactual simulation or causal player error attribution. Third, raw tracking datasets from different providers use incompatible coordinate systems, frame rates, and attacking orientations, preventing unified deep learning pipelines and seamless synchronization with broadcast video feeds.
+
+To overcome these limitations, Tactical-AI introduces an open-source, continuous spatio-temporal graph neural framework for counterfactual match simulation, automated tactical optimization, broadcast video synchronization, and objective post-match auditing. Rather than compressing a match snapshot into fixed tabular columns or static pitch grids, the system represents each standardized 10 Hz match frame as a dynamic spatial graph whose nodes capture players and the ball alongside Savitzky--Golay kinematics and bounded Voronoi pitch control, and whose edges capture Delaunay passing lanes, ball couplings, and defensive pressure corridors. A spatio-temporal graph neural network combining graph attention layers with a gated recurrent unit learns continuous expected threat over unbroken possession chains.
+
+The platform is organized into six tightly decoupled modules spanning Python data engineering, deep learning, causal inference, computer vision, backend serving, and interactive visualization. The DataOps module standardizes heterogeneous Metrica Sports, SkillCorner, and StatsBomb feeds onto a canonical 105 m by 68 m pitch at 10 Hz. The graph and ST-GNN engine predicts continuous threat, while the counterfactual and causal module supports drag-and-drop player ghosting, confounder-adjusted Marginal Tactical Value error auditing, and heuristic beam search returning the top three tactical fixes. An OpenCV and Tesseract optical character recognition adapter aligns broadcast video clocks to tracking frames within half a second, exposed through a FastAPI backend to a 60 frames-per-second Next.js and React-Konva tactical canvas.
+
+By uniting graph deep learning with real-time interactive simulation under a sub-200 millisecond inference budget, Tactical-AI transforms static match telemetry into an actionable, mathematically grounded decision-support workbench for coaches, match analysts, and academic researchers.
+
+%% ---------------- Abstract ----------------
+\frontpage{Abstract}
+
+Modern football coaching demands objective, physics-aware tools capable of evaluating off-ball spatial decisions rather than relying solely on subjective video review. Existing event-driven metrics such as expected goals and static grid expected threat evaluate only on-ball actions and fail to capture the continuous velocities, passing corridors, and spatial control of all twenty-two players. Furthermore, commercial analytics suites remain proprietary and descriptive, offering no interactive interface to test alternative tactical configurations or quantify individual positioning errors. These limitations create a critical gap between raw high-frequency tracking telemetry and actionable, counterfactual tactical decision-making for coaching staff. Compounding this challenge, heterogeneous tracking providers differ in native frame rates, coordinate origins, and period orientations, while broadcast footage lacks automated temporal alignment with tracking timelines. To bridge this gap, Tactical-AI delivers an end-to-end platform that standardizes multi-provider tracking data onto a unified 105 m by 68 m grid at 10 Hz and models continuous expected threat using a Spatio-Temporal Graph Neural Network. On top of this predictive core, the system implements interactive player ghosting to measure threat and Voronoi area shifts, computes confounder-adjusted Marginal Tactical Value error logs, and employs beam search to recommend the top three tactical interventions. An OpenCV and Tesseract optical character recognition adapter synchronizes broadcast match clocks with tracking frames within 0.5 seconds, while a FastAPI backend serves a 60 frames-per-second Next.js and React-Konva interactive pitch dashboard. Ultimately, Tactical-AI empowers analysts and coaches with reproducible, sub-200 millisecond counterfactual simulations and transparent post-match tactical audits.
+
+%% ---------------- Acknowledgement ----------------
+\frontpage{Acknowledgement}
+
+All praise is to Almighty Allah who bestowed upon us a minute portion of His
+boundless knowledge by virtue of which we were able to accomplish this
+challenging task.
+
+We are greatly indebted to our project supervisor ``\thesupervisor''%
+\ifdefempty{\thecosupervisor}{}{ and our co-supervisor ``\thecosupervisor''}.
+Without their personal supervision, advice and valuable guidance, completion of
+this project would have been doubtful. We are deeply indebted to them for their
+encouragement and continual help during this work.
+
+We are also thankful to our parents and family who have been a constant source
+of encouragement for us and brought us the values of honesty and hard work.
+
+\vspace{1cm}
+\studentsignatures
+
+%% ---------------- Abbreviations ----------------
+\frontpage{Abbreviations}
+
+%% Keep entries in alphabetical order. Add only abbreviations used in the report.
+{\small\renewcommand{\arraystretch}{1.05}
+\begin{center}
+\begin{tabular}{|p{3.2cm}|p{10.5cm}|}
+\hline
+\textbf{AMP}     & Automatic Mixed Precision \\ \hline
+\textbf{API}     & Application Programming Interface \\ \hline
+\textbf{BSS}     & Brier Skill Score \\ \hline
+\textbf{CSR}     & Compressed Sparse Row \\ \hline
+\textbf{ECE}     & Expected Calibration Error \\ \hline
+\textbf{EPTS}    & Electronic Performance and Tracking Systems \\ \hline
+\textbf{FPS}     & Frames Per Second \\ \hline
+\textbf{FR}      & Functional Requirement \\ \hline
+\textbf{FYP}     & Final Year Project \\ \hline
+\textbf{GATv2}   & Graph Attention Network v2 \\ \hline
+\textbf{GNN}     & Graph Neural Network \\ \hline
+\textbf{GRU}     & Gated Recurrent Unit \\ \hline
+\textbf{HGB}     & Histogram-Based Gradient Boosting \\ \hline
+\textbf{HUD}     & Heads-Up Display \\ \hline
+\textbf{JSON}    & JavaScript Object Notation \\ \hline
+\textbf{JWT}     & JSON Web Token \\ \hline
+\textbf{MTV}     & Marginal Tactical Value \\ \hline
+\textbf{NFR}     & Non-Functional Requirement \\ \hline
+\textbf{OCR}     & Optical Character Recognition \\ \hline
+\textbf{PyG}     & PyTorch Geometric \\ \hline
+\textbf{RAM}     & Random Access Memory \\ \hline
+\textbf{RBAC}    & Role-Based Access Control \\ \hline
+\textbf{REST}    & Representational State Transfer \\ \hline
+\textbf{ROC-AUC} & Receiver Operating Characteristic Area Under Curve \\ \hline
+\textbf{ROI}     & Region of Interest \\ \hline
+\textbf{SDD}     & Software Design Description \\ \hline
+\textbf{SRS}     & Software Requirements Specification \\ \hline
+\textbf{SSD}     & System Sequence Diagram \\ \hline
+\textbf{ST-GNN}  & Spatio-Temporal Graph Neural Network \\ \hline
+\textbf{UML}     & Unified Modeling Language \\ \hline
+\textbf{xG}      & Expected Goals \\ \hline
+\textbf{xT}      & Expected Threat \\ \hline
+\end{tabular}
+\end{center}}
+
+%% ---------------- Table of contents and lists (automatic) ----------------
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
