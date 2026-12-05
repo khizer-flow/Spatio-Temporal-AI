@@ -89,30 +89,32 @@ $$\forall \text{ valid player/ball } i, t:\quad x_i(t) \in [-52.5,\, +52.5]\text
 
 ## 4. Mathematical Specification: Pitch Graphs, ST-GNN, Counterfactuals & MTV (`FR-02`, `FR-03`, `FR-04`)
 
-### 4.1 Dynamic Pitch Graph $G_t = (V_t, E_t)$
+### 4.1 Dynamic Pitch Graph $G_t = (V_t, E_t)$ (`ml/graphs/builder.py`)
 
-At each standardized 10 Hz timestamp $t$, the pitch state is represented as a heterogeneous/attributed graph $G_t = (V_t, E_t)$ with $|V_t| = 23$ nodes ($22$ active players $+ 1$ ball):
+At each standardized 10 Hz timestamp $t$, the pitch state is represented by `build_frame_graph` / `build_frame_graph_from_arrays` as a native variable-node PyG `Data` graph $G_t = (V_t, E_t)$ over the $|V_t| = N_t$ active tracked entities (typically 22 players $+ 1$ ball, with zero `(0,0)` padding when fewer players are tracked). All coordinates, velocities, and accelerations are rotated $180^\circ$ into the possession-relative frame (`+x` attacking) **before** computing any geometric or relational feature:
 
-* **Node Feature Vector $\mathbf{x}_i(t) \in \mathbb{R}^{d_v}$:**
-  1. Normalized coordinates $(x_i / 52.5,\; y_i / 34.0)$
-  2. Velocity vector $(v_{x,i},\; v_{y,i})$ and speed $\|\mathbf{v}_i\|_2$
-  3. Acceleration vector $(a_{x,i},\; a_{y,i})$
-  4. Entity flags: `is_ball`, `is_attacking_team`, `is_goalkeeper`, `has_possession`
-  5. Goal & ball geometry: distance/angle to opponent goal $(+52.5, 0)$ and distance/angle to ball $(x_b, y_b)$
-  6. Voronoi controlled area $A_i(t)$ (normalized by $7140\text{ m}^2$)
+* **Canonical Node Feature Vector $\mathbf{x}_i(t) \in \mathbb{R}^{22}$ (`NODE_FEATURE_NAMES`, no `is_home`/`is_away`):**
+  1. Normalized coordinates and kinematics: `x_norm` ($x_r / 52.5$), `y_norm` ($y_r / 34.0$), `vx_norm` ($v_{x,r} / 12.0$), `vy_norm` ($v_{y,r} / 12.0$), `speed_norm` ($\|\mathbf{v}_r\|_2 / 12.0$), `ax_norm` ($a_{x,r} / 8.0$), `ay_norm` ($a_{y,r} / 8.0$)
+  2. Possession-relative entity & quality flags: `is_attacking_team`, `is_defending_team`, `is_ball`, `is_goalkeeper`, `is_ball_carrier` (exact `possession_player_id` match with nearest-attacker-to-ball fallback for Metrica), `is_detected`, `was_interpolated`
+  3. Post-rotation goal & ball geometry: `dist_to_opp_goal_norm`, `sin_angle_to_opp_goal`, `cos_angle_to_opp_goal`, `dist_to_ball_norm`, `sin_angle_to_ball`, `cos_angle_to_ball`, `heading_to_goal_cos`
+  4. Bounded Voronoi area: `voronoi_area_norm` ($A_i(t) / 7140.0$, `0.0` for ball; optionally recomputed in-memory via `GraphBuilderConfig(recompute_voronoi=True)` for counterfactual ghosting)
 
-* **Edge Construction $E_t$ & Edge Feature Vector $\mathbf{e}_{ij}(t) \in \mathbb{R}^{d_e}$:**
-  * Edges connect active players within spatial interaction radius $R$ (or complete 23-node directed graph for dense attention) plus explicit ball-to-player and passing-lane edges:
-    1. Euclidean distance $d_{ij} = \|\mathbf{p}_j - \mathbf{p}_i\|_2$ and unit direction $(\Delta x_{ij}/d_{ij},\; \Delta y_{ij}/d_{ij})$
-    2. Relative closing velocity $(\mathbf{v}_j - \mathbf{v}_i) \cdot \hat{\mathbf{u}}_{ij}$
-    3. Relationship type indicator: `same_team` (passing lane), `opponent` (defensive marking/pressing vector), `ball_link`
-    4. Defensive corridor pressure: perpendicular distance from nearest defender to segment $\overline{\mathbf{p}_i \mathbf{p}_j}$
+* **Sparse Edge Topology $E_t$ & Edge Feature Vector $\mathbf{e}_{ij}(t) \in \mathbb{R}^{11}$ (`EDGE_FEATURE_NAMES`):**
+  * Deduplicated, canonically sorted directed edges formed from the union of: (a) **Delaunay triangulation** over active players (with automatic `QhullError` fallback to k-NN / complete player graph for $< 4$ or collinear players), (b) **$k$-nearest player-to-player** edges ($k=3$), (c) bidirectional **ball-to-all-players** edges, and (d) bidirectional **nearest-defender-to-ball-carrier** pressure edges ($k_{\text{press}}=3$):
+    1. Normalized displacement & distance: `distance_norm`, `dx_norm`, `dy_norm`
+    2. Relative kinematics: `rel_vx_norm`, `rel_vy_norm`, `closing_speed_norm`
+    3. Relationship & lane direction: `same_team`, `is_ball_edge`, `passing_lane_sin`, `passing_lane_cos`
+    4. Defensive corridor pressure: `corridor_clearance_norm` (minimum distance from any non-endpoint defending player to segment $\overline{\mathbf{p}_i \mathbf{p}_j}$ divided by $68.0\text{ m}$)
+
+* **Lazy Temporal Window Index (`MatchFrameStore` & `TemporalWindowDataset`):**
+  * `MatchFrameStore` holds contiguous numpy tracking arrays per match with $O(1)$ frame bounds. `TemporalWindowDataset` indexes sliding $T$-frame 10 Hz windows strictly inside single `(match_id, period)` contiguous segments (zero cross-period or gap-spanning windows) subsampled by configurable anchor `stride` (e.g., `stride=5`) and builds PyG `Data` sequences lazily in `__getitem__`, collated via `collate_temporal_windows`.
 
 ### 4.2 Continuous Expected Threat ($\text{xT}$) & ST-GNN Architecture
 
 * **Target Formulation (`ml/graphs/targets.py`):**
   * **Primary Binary Supervision Label (`y_shot_10s` $\in \{0, 1\}$):** Equals `1.0` iff the possessing team's **current unbroken possession chain** produces a `shot` event within horizon $H = 10.0\text{ s}$ strictly inside the same `(match_id, period)` (zero cross-period or cross-match leakage; chains break on opponent turnovers, dead-ball stoppages $> 2.0\text{ s}$, or shot/set-piece restarts). Auxiliary `y_goal_10s` tracks goal-scoring chains under the same constraints. Using `y_shot_10s` avoids extreme match-level goal sparsity (`43` goals vs. `386` shots across the 15 `train` matches) while enabling exact binary evaluation (`Brier`, `ROC-AUC`, `Log Loss`, `ECE`).
   * **Train-Only `12 x 8` Markov Transition xT Surface (`MarkovTransitionXT`):** Fit strictly on `train` matches (`allowed_train_ids` guardrail) in possession-relative `+x` coordinates via value iteration $V^{(k+1)}(z) = p_{\text{shot}}(z) r(z) + p_{\text{move}}(z) \sum_{z'} T(z \to z') V^{(k)}(z')$, supporting both `mode="shot"` ($r(z)=1$) and `mode="goal"` (distance/angle logistic prior shrunk xG reward) with bilinear or discrete cell lookup.
+  * **Standardized Evaluation Contract & Baselines (`ml/evaluation/metrics.py`, `ml/models/baseline_xt.py`):** All Phase 2 baselines and Phase 3 ST-GNN models share `EvalFrameContract` (`filter_eval_frames`, `evaluate_predictions`) reporting Brier Score, Brier Skill Score (BSS vs. train base rate), Log Loss, ROC-AUC, PR-AUC, MSE, MAE, 15-bin ECE, per-vendor (`SkillCorner` vs. `Metrica`) breakdowns, and 4-zone spatial monotonicity. Phase 2 baselines (`ConstantBaseRateModel`, train-Platt `CalibratedMarkovXTBaseline`, `TabularHGBBaseline`, and `TabularMLPBaseline` over 24 possession-relative ball/Voronoi/pressure features) persist `val`/`test` predictions under `data/artifacts/baselines/` for paired ST-GNN comparisons.
 * **Spatio-Temporal Graph Neural Network:**
   $$\mathbf{h}_i^{(l)}(t) = \text{GNNLayer}\!\left(\mathbf{h}_i^{(l-1)}(t),\; \{\mathbf{h}_j^{(l-1)}(t), \mathbf{e}_{ij}(t)\}_{j \in \mathcal{N}(i)}\right)$$
   followed by temporal sequence aggregation over a sliding window of $T \in [20, 50]$ frames (GRU / 1D Temporal Conv / Temporal Attention) and a pitch-state pooling readout head:
