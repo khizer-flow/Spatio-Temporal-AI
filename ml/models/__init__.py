@@ -13,6 +13,16 @@ from ml.models.baseline_xt import (
     extract_tabular_features,
     run_baseline_pipeline,
 )
+from ml.models.stgnn import (
+    SpatialFrameEncoder,
+    SpatialGNN,
+    SpatioTemporalGNN,
+    STGNNConfig,
+    build_model,
+    load_checkpoint,
+    predict_xt,
+    save_checkpoint,
+)
 
 __all__ = [
     "TABULAR_FEATURE_DIM",
@@ -20,8 +30,16 @@ __all__ = [
     "BaselineConfig",
     "CalibratedMarkovXTBaseline",
     "ConstantBaseRateModel",
+    "STGNNConfig",
+    "SpatialFrameEncoder",
+    "SpatialGNN",
+    "SpatioTemporalGNN",
     "TabularHGBBaseline",
     "TabularMLPBaseline",
+    "build_model",
     "extract_tabular_features",
+    "load_checkpoint",
+    "predict_xt",
     "run_baseline_pipeline",
+    "save_checkpoint",
 ]

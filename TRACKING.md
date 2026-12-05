@@ -8,8 +8,8 @@
 
 ## Active Sprint Status & Blockers
 
-* **Current Phase:** Phase 2 (`WP-03`) **COMPLETE** (`targets.py`, `builder.py`, `metrics.py`, `baseline_xt.py` + locked `test` scoreboard); Next: **Phase 3 (`WP-04`)** (`ml/models/stgnn.py` & Colab/Kaggle CUDA training)
-* **Immediate Evaluation Target:** **30% FYP Defense** (Phase 1 DataOps + Phase 2 Graph Builder & Baseline xT complete; next: early Phase 3 ST-GNN loss curves + preliminary FastAPI skeleton)
+* **Current Phase:** Phase 3 (`WP-04`) In Progress — **Chunk 3A Complete** (`ml/models/stgnn.py`, `dataset_cache.py`, `train.py`, `scripts/train_cloud.py`, `notebooks/phase3_stgnn_kaggle.ipynb`); Next: **Chunk 3B** (Kaggle GPU training run & locked `test` benchmark)
+* **Immediate Evaluation Target:** **30% FYP Defense** (Phase 1 DataOps + Phase 2 Graph Builder & Baseline xT complete; Phase 3 Chunk 3A code & CPU verification complete; next: Chunk 3B Kaggle GPU loss curves + preliminary FastAPI skeleton)
 * **Hardware / Storage Note:**
   * Local development runs on CPU (Intel 11th-gen laptop ~16 GB RAM; Desktop i7-10700K / 32 GB RAM with AMD RX 580 upgrading to RX 6600 XT — no local NVIDIA CUDA).
   * Heavy Phase 3 ST-GNN training runs on **Google Colab / Kaggle CUDA GPUs** (optional RX 6600 XT experimental DirectML or bare-metal Linux ROCm).
@@ -18,6 +18,7 @@
 
 ### Changelog
 
+* **2026-12-05 (Phase 3 — Chunk 3A):** Implemented `ml/models/stgnn.py` (`SpatialGNN` `T=1` ablation with `59,330` params and `SpatioTemporalGNN` `T>1` GRU+residual model with `90,690` params using `GATv2Conv`/`GINEConv`, ball+carrier+attention+mean readout, prior-bias init, and `weights_only=True` portable checkpoints), `ml/models/dataset_cache.py` (compact `float16`/`int16` CSR `.pt` match shard cache + boundary-safe `CachedGraphDataset`), `ml/models/train.py` (unweighted `BCEWithLogitsLoss`, `AdamW`, cosine LR, AMP, early stopping on `val` Log Loss, strict `--eval-test` lock), and turnkey Kaggle/Colab GPU runners (`scripts/train_cloud.py`, `notebooks/phase3_stgnn_kaggle.ipynb`). Verified `2.87 ms` (`SpatialGNN`) and `26.16 ms` (`SpatioTemporalGNN` `T=10`) single-query CPU inference latency, exact 180° rotational invariance, coordinate gradient flow, and CPU training smoke tests.
 * **2026-12-05 (Phase 2 — Chunk 2C):** Completed Phase 2 (`WP-03`) with `ml/evaluation/metrics.py` (`EvalFrameContract`, Brier, BSS vs. train base rate, Log Loss, ROC-AUC, PR-AUC, MSE, MAE, ECE, per-vendor `SkillCorner`/`Metrica` splits, and spatial monotonicity checks) and `ml/models/baseline_xt.py` (24 vectorized possession-relative spatial/Voronoi/pressure features, `ConstantBaseRateModel`, `CalibratedMarkovXTBaseline` with train-fitted Platt scaling, `TabularHGBBaseline`, and `TabularMLPBaseline`). Tuned strictly on `val` (`131,119` frames), ran ONE locked `test` pass (`133,357` frames: best `HGB` reached Brier `0.03424`, BSS `+0.0721`, Log Loss `0.13457`, ROC-AUC `0.83015`, PR-AUC `0.15642`, ECE `0.00530` with monotonic zone progression), persisted `val`/`test` predictions & models under `data/artifacts/baselines/`, and logged full `EXP-002` metrics in `RESULTS.md`.
 * **2026-12-05 (Phase 2 — Chunk 2B):** Implemented `ml/graphs/builder.py` (`GraphBuilderConfig`, pure disk-free `build_frame_graph_from_arrays` / `build_frame_graph`, CSR-like `MatchFrameStore`, lazy-indexed `TemporalWindowDataset`, and `collate_temporal_windows`) and exported the graph API in `ml/graphs/__init__.py`. Encoded 22 canonical possession-relative node features (no `is_home`/`is_away`; goal/ball geometry computed strictly after 180° rotation; nearest-attacker carrier fallback for Metrica) and 11 post-rotation edge features over sparse Delaunay + k-NN + ball-to-all + defender-pressure edges with variable `N_t` support. Verified `1.24 ms` array (`1.70 ms` DataFrame, `2.82 ms` with in-memory Voronoi recomputation) median single-frame latency (`< 5 ms` target), exact 180° rotational invariance, zero cross-period/gap temporal windows, PyG `DataLoader` batching, and Metrica/SkillCorner Parquet smoke tests across **55/55** passing pytest tests.
 * **2026-12-04 (Phase 2 — Chunk 2A):** Added `data/cloud_bundle/`, `data/artifacts/`, and `data/**/*.sha256` to `.gitignore`. Caught and fixed a Metrica CSV Period 2 cumulative-timestamp bug in `ml/data_ops/events.py` (`Sample_Game_1` P2 alignment `53.82 m -> 0.480 m`, `Sample_Game_2` P2 alignment `28.78 m -> 0.459 m`, restoring `0` missing Period 2 `possession_team` frames across all 3 Metrica matches), re-exported both matches (`726,148` alive frames across 23 matches), repackaged `cloud_bundle`, and refreshed `split_v1.json` `manifest_hash` (`971c323c449d60cd`, exact same `15/4/4` match IDs). Implemented `ml/graphs/targets.py` (`TargetConfig`, 180° possession-relative rotation helpers, unbroken-possession `y_shot_10s` / `y_goal_10s` target builder, and train-only `12x8` `MarkovTransitionXT` surface with strict leakage guardrails) plus unit tests in `tests/ml/graphs/test_targets.py`.
@@ -77,10 +78,8 @@
 
 *Target: 30% Loss Curves $\rightarrow$ 60% Converged Engine · Owner: **Khizer***
 
-* [ ] Implement `ml/models/stgnn.py`: device-agnostic PyTorch Geometric Spatio-Temporal GNN (Graph Attention / EdgeConv + Temporal GRU/TCN head) predicting continuous `xT` (`Khizer`)
-* [ ] Implement `ml/models/train.py` & `ml/evaluation/metrics.py`: mixed-precision CUDA training loop with PyG window batching (`T=20..50`), deterministic seeding, checkpoint saving (`.pt` + TorchScript), and loss curve logging (`Khizer`)
-* [ ] Run initial training smoke run for **30% Defense** loss curves; run full hyperparameter sweep on **Colab / Kaggle CUDA GPU** (`Khizer`)
-* [ ] Benchmark ST-GNN vs. Baseline xT on strictly held-out test matches and log in `RESULTS.md` (`Khizer`)
+* [x] **Chunk 3A:** Implement `ml/models/stgnn.py`, `ml/models/dataset_cache.py`, `ml/models/train.py`, `scripts/train_cloud.py`, & `notebooks/phase3_stgnn_kaggle.ipynb` (device-agnostic `SpatialGNN` + `SpatioTemporalGNN`, CSR `.pt` graph caching, unweighted `BCEWithLogitsLoss`, AMP, strict `--eval-test` lock, CPU smoke tests) (`Khizer`)
+* [ ] **Chunk 3B:** Execute full GPU training run on **Kaggle (`P100`/`T4`)** via `tactical-ai-processed-v1`, pull checkpoints/curves, run ONE locked `test` pass, and log results in `RESULTS.md` (`Khizer`)
 
 ---
 
