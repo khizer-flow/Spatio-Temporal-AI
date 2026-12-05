@@ -14,13 +14,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ml.common.device import resolve_device
-from ml.common.integrity import verify_checksums
-from ml.common.runtime import default_paths, detect_runtime
-from ml.evaluation.splits import assert_no_leakage
-from ml.models.dataset_cache import CachedGraphDataset, build_split_cache
-from ml.models.stgnn import ConvType, STGNNConfig
-from ml.models.train import TrainConfig, train_and_evaluate
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from ml.common.device import resolve_device  # noqa: E402
+from ml.common.integrity import verify_checksums  # noqa: E402
+from ml.common.runtime import default_paths, detect_runtime  # noqa: E402
+from ml.evaluation.splits import assert_no_leakage  # noqa: E402
+from ml.models.dataset_cache import CachedGraphDataset, build_split_cache  # noqa: E402
+from ml.models.stgnn import ConvType, STGNNConfig  # noqa: E402
+from ml.models.train import TrainConfig, train_and_evaluate  # noqa: E402
 
 PHASE2_HGB_VAL_BENCHMARK: dict[str, float] = {
     "brier": 0.03419,
@@ -32,7 +36,31 @@ PHASE2_HGB_VAL_BENCHMARK: dict[str, float] = {
 }
 
 
-def parse_args() -> argparse.Namespace:
+def _resolve_processed_dir(processed_dir: Path, runtime: str) -> Path:
+    """Resolve the directory containing processed/v1 ``manifest.json``, searching Kaggle inputs."""
+    if (processed_dir / "manifest.json").exists():
+        return processed_dir
+    kaggle_input_root = Path("/kaggle/input")
+    if runtime == "kaggle" and kaggle_input_root.exists():
+        matches = sorted(kaggle_input_root.rglob("manifest.json"))
+        if matches:
+            return matches[0].parent
+    raise FileNotFoundError(
+        f"Processed dataset manifest.json not found at {processed_dir} "
+        "or under /kaggle/input. Please attach the 'tactical-ai-processed-v1' dataset."
+    )
+
+
+def _default_cache_dir(runtime: str, data_dir: Path, override: Path | None) -> Path:
+    """Resolve CSR graph cache directory, keeping Kaggle caches in ephemeral /kaggle/temp."""
+    if override is not None:
+        return override
+    if runtime == "kaggle":
+        return Path("/kaggle/temp/tactical-ai/graphs_v1")
+    return data_dir / "cache" / "graphs_v1"
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI options for the cloud GPU training runner."""
     parser = argparse.ArgumentParser(description="Cloud GPU runner for Phase 3 ST-GNN training.")
     parser.add_argument("--epochs", type=int, default=20)
@@ -46,21 +74,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--cache-workers", type=int, default=2)
+    parser.add_argument("--cache-dir", type=Path, default=None)
     parser.add_argument("--skip-checksum", action="store_true")
     parser.add_argument("--skip-spatial", action="store_true")
     parser.add_argument("--eval-test", action="store_true")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def main() -> int:
     """Verify data integrity, build caches, train SpatialGNN + ST-GNN, and log summary."""
     args = parse_args()
-    repo_root = Path(__file__).resolve().parent.parent
     runtime = detect_runtime()
-    paths = default_paths(runtime=runtime, repo_root=repo_root)
-    processed_dir = paths["processed_dir"]
+    paths = default_paths(runtime=runtime, repo_root=REPO_ROOT)
+    processed_dir = _resolve_processed_dir(paths["processed_dir"], runtime)
     artifacts_dir = paths["artifacts_dir"]
-    cache_dir = paths["data_dir"] / "cache" / "graphs_v1"
+    cache_dir = _default_cache_dir(runtime, paths["data_dir"], args.cache_dir)
     out_dir = artifacts_dir / "stgnn"
     device = resolve_device("auto")
 
@@ -74,12 +102,12 @@ def main() -> int:
     checksum_path = processed_dir / "checksums.sha256"
     if not args.skip_checksum and checksum_path.exists():
         print("[1/4] Verifying processed/v1 SHA-256 integrity...", flush=True)
-        errs = verify_checksums(checksum_path, processed_dir)
+        errs = verify_checksums(processed_dir)
         if errs:
             raise RuntimeError(f"Checksum mismatch in {processed_dir}: {errs[:3]}")
         print("  SHA-256 verification passed (0 errors).", flush=True)
 
-    split = json.loads((repo_root / "configs" / "splits" / "split_v1.json").read_text("utf-8"))
+    split = json.loads((REPO_ROOT / "configs" / "splits" / "split_v1.json").read_text("utf-8"))
     assert_no_leakage(split)
     manifest = json.loads((processed_dir / "manifest.json").read_text("utf-8"))
     prov_by_id = {str(m["match_id"]): str(m["provider"]) for m in manifest["matches"]}
